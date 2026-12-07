@@ -55,3 +55,11 @@ Ab Titan hamesha jaagta rahega. (Render free plan mahine ke 750 ghante deta hai,
 ## Subah ki briefing (WhatsApp)
 Har roz BRIEFING_TIME (default 08:00, Pakistan time) par WhatsApp par aaj ki meetings, ahem emails aur tasks aayenge.
 Waqt badalna ho to Render mein BRIEFING_TIME badlein (jaise 07:30). Band karna ho to `off` likhein.
+
+## OfficeFlow (apna office software) jorna
+Render -> titan -> Environment mein:
+- OFFICEFLOW_URL = aap ke OfficeFlow ka link (aakhir mein / nahi)
+- OFFICEFLOW_EMAIL = OfficeFlow login email
+- OFFICEFLOW_PASSWORD = OfficeFlow password
+Titan isi account ki taraf se kaam karega (tasks, meetings, attendance, approvals).
+Ghalat password par Titan sirf 1 dafa koshish karke 10 minute ruk jata hai, taake OfficeFlow account lock na ho.

@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
+import { officeflowTools, runOfficeflowTool, officeflowReady, officeflowSummary } from "./officeflow.js";
 import { geminiChat, geminiReady, geminiTts } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
@@ -60,13 +61,15 @@ const tools = [
     input_schema: { type: "object", properties: {} } },
   { type: "web_search_20250305", name: "web_search", max_uses: 3 },
   ...googleTools,
-  ...waTools
+  ...waTools,
+  ...officeflowTools
 ];
 
 async function runTool(name, input) {
   const t0 = Date.now(); try { return await runToolInner(name, input); } finally { console.log(`tool ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`); }
 }
 async function runToolInner(name, input) {
+  if (name.startsWith("officeflow_")) { try { return await runOfficeflowTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name === "whatsapp_send") { try { return await runWaTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
@@ -99,6 +102,7 @@ const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur se
 - Kisi cheez ka pata na ho to guess mat karo: notes check karo ya web_search karo, warna saaf bata do.
 - Gmail aur Google Calendar ke tools hain. Email bhejne ya event delete karne se pehle hamesha poori detail bol kar user se haan lo. Shak ho to sirf draft banao.
 - User WhatsApp par bhi baat karta hai. WhatsApp par jawab saada text mein do. whatsapp_send se kisi ko message bhejne se pehle number aur message bol kar haan lo.
+- User ka apna office software OfficeFlow hai (attendance, tasks, meetings, approvals). Office/team/staff/attendance ke sawalon par officeflow_ tools use karo. Kuch banane ya badalne se pehle detail bol kar haan lo.
 - Abhi ka waqt: ${new Date().toISOString()} (user ka timezone Pakistan, UTC+5, jab tak woh kuch aur na kahe).`;
 
 async function claude(messages) {
@@ -179,9 +183,10 @@ app.post("/api/tts", async (req, res) => {
 app.get("/api/dashboard", async (req, res) => {
   const { notes, tasks, reminders, history } = load();
   let google = null; try { google = await googleSummary(); } catch {}
+  const officeflow = await officeflowSummary();
   res.json({ notes: notes.slice(-8).reverse(), tasks, reminders: reminders.filter(r => !r.fired).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
-    history: history.slice(-20), google,
-    status: { google: googleReady(), whatsapp: waReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: API_KEY ? "claude" : geminiReady() ? "gemini" : "none" } });
+    history: history.slice(-20), google, officeflow,
+    status: { google: googleReady(), whatsapp: waReady(), officeflow: officeflowReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: API_KEY ? "claude" : geminiReady() ? "gemini" : "none" } });
 });
 app.post("/api/tasks", (req, res) => { const db = load(); const t = { id: id(), title: String(req.body.title || "").slice(0, 200), due: "", priority: "medium", done: false, created: now() }; if (!t.title) return res.status(400).json({ error: "title" }); db.tasks.push(t); save(db); res.json(t); });
 app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (t) t.done = !t.done; save(db); res.json({ ok: !!t }); });

@@ -71,6 +71,7 @@ async function refresh() {
   } else { $("#sMeet").textContent = "--"; $("#sMeetNext").textContent = "Connect Google"; $("#sMail").textContent = "--"; }
   const st = d.status, set = (el, ok, a, b) => { $(el).textContent = ok ? a : b; $(el).className = ok ? "ok" : "bad"; };
   set("#cGoogle", st.google, "● Connected", "● Not connected"); set("#cWa", st.whatsapp, "● Connected", "● Not connected");
+  if (d.officeflow?.error) { $("#cOf").textContent = "● Error"; $("#cOf").className = "bad"; $("#cOf").title = d.officeflow.error; } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
   $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
   $("#cBrain").textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); $("#cBrain").className = st.brain === "none" ? "bad" : "ok";
   $("#gbtn").style.display = st.google ? "none" : ""; $("#gbtn").onclick = () => location.href = "/auth/google?p=" + encodeURIComponent(pass);

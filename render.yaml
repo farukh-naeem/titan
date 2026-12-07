@@ -34,6 +34,12 @@ services:
         sync: false
       - key: BRIEFING_TIME
         value: "08:00"
+      - key: OFFICEFLOW_URL
+        sync: false
+      - key: OFFICEFLOW_EMAIL
+        sync: false
+      - key: OFFICEFLOW_PASSWORD
+        sync: false
       - key: TIMEZONE
         value: Asia/Karachi
       - key: CLAUDE_MODEL

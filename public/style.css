@@ -46,7 +46,7 @@ nav a:hover, nav a.on { background:linear-gradient(90deg, color-mix(in srgb, var
 #orb.thinking .label, #orb.listening .label { fill:var(--amb); }
 @keyframes spin { to { transform:rotate(360deg); } }
 #status { text-align:center; color:var(--mut); font-size:12px; letter-spacing:3px; text-transform:uppercase; min-height:16px; }
-.quick { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; }
+.quick { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; }
 .quick button { display:flex; gap:8px; align-items:center; justify-content:center; padding:12px 8px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px; font-size:20px; cursor:pointer; }
 .quick button span { font-size:14px; font-weight:600; text-align:left; }
 .quick button:hover, .stat:hover { border-color:var(--cy); box-shadow:0 0 14px color-mix(in srgb, var(--cy) 35%, transparent); }
