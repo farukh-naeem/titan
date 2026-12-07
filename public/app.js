@@ -195,12 +195,22 @@ async function speakInner(text) {
 function stopSpeaking() { if (audioEl) audioEl.pause(); if (stopAudio) { stopAudio(); stopAudio = null; } if (window.speechSynthesis) speechSynthesis.cancel(); speaking = false; }
 function setOrb(c) { orb.className = c; $("#mic").classList.toggle("on", c === "listening"); const l = $("#orb .label"); l.textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }
 
+function beep() { try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain();
+  o.frequency.value = 880; g.gain.setValueAtTime(0.08, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.15);
+  o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.15); } catch {} }
 async function ask(text) {
   text = text.trim(); if (!text || busy) return;
   busy = true; stopRec(); add(text, "me"); setOrb("thinking"); status("Titan soch raha hai...");
-  const t0 = Date.now();
-  try { const { reply, seconds, brain, tools, fail } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
-  catch (e) { add("Error: " + e.message, "ai"); }
+  const t0 = Date.now(); beep();
+  const live = document.createElement("div"); live.className = "msg ai live"; $("#log")?.appendChild(live);
+  const showLive = (p) => { const secs = Math.round((Date.now() - t0) / 1000);
+    live.innerHTML = `<b>Titan:</b><span>${(p.done || []).map(esc).join("<br>")}${p.done?.length ? "<br>" : ""}⏳ ${esc(p.now || "Soch raha hoon")}... (${secs}s)</span>`;
+    status(`${p.now || "Soch raha hoon"}... ${secs}s`); const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; };
+  showLive({});
+  const poll = setInterval(async () => { try { showLive(await api("/api/progress")); } catch {} }, 1000);
+  const endLive = () => { clearInterval(poll); live.remove(); };
+  try { const res = await api("/api/chat", { text }); endLive(); const { reply, seconds, brain, tools, fail } = res; add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
+  catch (e) { endLive(); add("Error: " + e.message, "ai"); }
   busy = false; setOrb("");
   if (barge) { const b = barge; barge = null; return b.rest.length > 3 ? ask(b.rest) : listenOnce(); }
   if (wakeOn) { status('Sun raha hai... "Titan" bolein'); startWake(); }

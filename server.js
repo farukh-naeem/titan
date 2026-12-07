@@ -71,8 +71,15 @@ const internetTool = { name: "internet_search", description: "Search the live in
   input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } };
 
 let turn = { brain: "", tools: [] };
+const LABEL = { gmail_search: "Emails dhoond raha hoon", gmail_read: "Email parh raha hoon", gmail_draft: "Email ka draft bana raha hoon",
+  gmail_send: "Email bhej raha hoon", gmail_trash: "Emails delete kar raha hoon", calendar_list: "Calendar dekh raha hoon",
+  calendar_create: "Calendar mein event bana raha hoon", calendar_delete: "Event delete kar raha hoon", internet_search: "Internet par dhoond raha hoon",
+  web_search: "Internet par dhoond raha hoon", save_note: "Note save kar raha hoon", search_notes: "Notes dekh raha hoon", add_task: "Task bana raha hoon",
+  add_reminder: "Reminder laga raha hoon", whatsapp_send: "WhatsApp bhej raha hoon" };
+const toolLabel = n => LABEL[n] || (n.startsWith("officeflow_") ? "OfficeFlow check kar raha hoon" : n.replace(/_/g, " ") + " chala raha hoon");
 async function runTool(name, input) {
-  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); console.log(`tool ${name}: ${sec}s`); }
+  turn.now = toolLabel(name); turn.done = turn.done || [];
+  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); turn.done.push(turn.now + " ✓"); turn.now = "Jawab tayyar kar raha hoon"; console.log(`tool ${name}: ${sec}s`); }
 }
 async function runToolInner(name, input) {
   if (name.startsWith("officeflow_")) { try { return await runOfficeflowTool(name, input); } catch (e) { return { error: e.message }; } }
@@ -129,7 +136,7 @@ async function claude(messages) {
 }
 
 async function chat(userText, channel = "app") {
-  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [] };
+  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true };
   if (!API_KEY && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady()) {
@@ -205,11 +212,13 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+app.get("/api/progress", (req, res) => res.json({ busy: !!turn.busy, now: turn.now, done: turn.done || [] }));
 app.post("/api/chat", async (req, res) => {
   if (!API_KEY && !geminiReady() && !openaiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
   const t0 = Date.now();
   try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+  finally { turn.busy = false; }
 });
 
 app.get("/api/data", (req, res) => { const { notes, tasks, reminders } = load(); res.json({ notes, tasks, reminders }); });
