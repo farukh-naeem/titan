@@ -194,7 +194,11 @@ function startWake() {
   if (!SR || busy) return; stopRec();
   rec = new SR(); rec.lang = $("#lang").value; rec.continuous = true;
   rec.onresult = e => { const t = e.results[e.results.length - 1][0].transcript; console.log("heard:", t);
-    if (WAKE.test(t)) { const rest = t.split(WAKE).pop().trim(); if (rest.length > 3) ask(rest); else { stopRec(); speak("Ji?").then(listenOnce); } } };
+    if (WAKE.test(t)) { const parts = t.split(WAKE), rest = parts.pop().trim(), before = parts.join(" ");
+      if (rest.length > 3) return ask(rest);
+      const greet = /kaise|kai?se|ksy|kesy|کیسے|کیسا|कैसे|how are/i.test(before) ? "Main bilkul theek hoon, shukriya. Bataiye kya kaam hai?"
+                  : /hello|hi|hey|salam|ہیلو|ہائے|سلام|हेलो|हैलो/i.test(before) ? "Ji, hello! Hukam karein." : "Ji? Bataiye.";
+      stopRec(); speak(greet).then(listenOnce); } };
   rec.onend = () => { if (wakeOn && !busy) setTimeout(startWake, 300); };
   try { rec.start(); } catch {}
 }
