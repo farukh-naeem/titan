@@ -4,6 +4,8 @@ let pass = localStorage.getItem("titan_pass") || "";
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const WAKE = /\b(titan|ٹائٹن|टाइटन|taitan|tighten)\b/i;
 let busy = false, rec = null, wakeOn = false;
+const lbl = () => document.querySelector("#orb .label");
+new MutationObserver(() => { const c = orb.className; if (lbl()) lbl().textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }).observe(orb, { attributes: true, attributeFilter: ["class"] });
 
 $("#lang").value = localStorage.getItem("titan_lang") || "ur-PK";
 $("#lang").onchange = e => localStorage.setItem("titan_lang", e.target.value);

@@ -6,35 +6,53 @@
 <title>Titan</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
-<meta name="theme-color" content="#0b0f1a">
+<meta name="theme-color" content="#03080f">
 <style>
-  :root { --gold:#f5b942; --bg:#0b0f1a; --card:#151b2b; --text:#e8ecf4; --mut:#8a93a8; }
+  :root { --cy:#3fd8ff; --cy2:#1a8fc4; --amb:#ffb020; --bg:#03080f; --panel:rgba(8,30,48,.6); --text:#d6f6ff; --mut:#6fa6bd; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center; }
-  header { width:100%; max-width:640px; padding:16px; display:flex; justify-content:space-between; align-items:center; }
-  h1 { margin:0; font-size:22px; letter-spacing:4px; color:var(--gold); }
-  select, button.small { background:var(--card); color:var(--text); border:1px solid #2a3350; border-radius:8px; padding:6px 10px; font-size:14px; }
-  #orb { width:180px; height:180px; border-radius:50%; margin:24px 0 8px; border:none; cursor:pointer;
-    background:radial-gradient(circle at 35% 35%, #ffd981, var(--gold) 45%, #8a5a00); box-shadow:0 0 40px #f5b94255; transition:transform .2s; }
-  #orb.listening { animation:pulse 1.2s infinite; }
-  #orb.thinking { animation:spin 1s linear infinite; background:radial-gradient(circle at 30% 30%, #9fd3ff, #3b82f6 50%, #1e3a8a); }
-  @keyframes pulse { 0%,100%{transform:scale(1);box-shadow:0 0 30px #f5b94255} 50%{transform:scale(1.07);box-shadow:0 0 70px #f5b942aa} }
+  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; color:var(--text);
+    font-family:"Segoe UI",system-ui,sans-serif; background:
+      radial-gradient(ellipse at 50% 30%, rgba(30,140,200,.18), transparent 60%),
+      linear-gradient(rgba(63,216,255,.05) 1px, transparent 1px) 0 0/40px 40px,
+      linear-gradient(90deg, rgba(63,216,255,.05) 1px, transparent 1px) 0 0/40px 40px, var(--bg); }
+  header { width:100%; max-width:720px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:18px; letter-spacing:8px; color:var(--cy); text-shadow:0 0 12px var(--cy); font-weight:600; }
+  .ctl { display:flex; gap:6px; flex-wrap:wrap; }
+  select, button.small { background:var(--panel); color:var(--text); border:1px solid rgba(63,216,255,.35); border-radius:4px;
+    padding:6px 10px; font-size:12px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; }
+  button.small:hover { border-color:var(--cy); box-shadow:0 0 10px rgba(63,216,255,.4); }
+
+  #orb { width:min(320px,80vw); aspect-ratio:1; background:none; border:none; padding:0; cursor:pointer; margin:8px 0 0; filter:drop-shadow(0 0 14px rgba(63,216,255,.45)); }
+  #orb svg { width:100%; height:100%; overflow:visible; }
+  .r { transform-origin:200px 200px; }
+  .s1 { animation:spin 40s linear infinite; } .s2 { animation:spin 22s linear infinite reverse; }
+  .s3 { animation:spin 12s linear infinite; } .s4 { animation:spin 7s linear infinite reverse; }
+  #orb.listening .s3 { animation-duration:3s; } #orb.listening .s4 { animation-duration:2s; }
+  #orb.listening .core { animation:breathe 1s ease-in-out infinite; }
+  #orb.thinking .s1 { animation-duration:6s; } #orb.thinking .s2 { animation-duration:4s; } #orb.thinking .s3 { animation-duration:1.5s; }
+  #orb.thinking .amb { stroke:#ffd060; }
+  #orb.thinking .label, #orb.listening .label { fill:var(--amb); }
   @keyframes spin { to { transform:rotate(360deg); } }
-  #status { color:var(--mut); min-height:22px; text-align:center; padding:0 16px; }
-  label.wake { display:flex; gap:8px; align-items:center; margin:10px; color:var(--mut); }
-  #log { width:100%; max-width:640px; padding:16px; flex:1; }
-  .msg { padding:10px 14px; border-radius:12px; margin:8px 0; max-width:85%; line-height:1.45; white-space:pre-wrap; }
-  .me { background:#23304f; margin-left:auto; }
-  .ai { background:var(--card); border-left:3px solid var(--gold); }
-  form { width:100%; max-width:640px; display:flex; gap:8px; padding:12px 16px 20px; position:sticky; bottom:0; background:var(--bg); }
-  input { flex:1; background:var(--card); color:var(--text); border:1px solid #2a3350; border-radius:10px; padding:12px; font-size:16px; }
-  form button { background:var(--gold); color:#000; border:none; border-radius:10px; padding:0 18px; font-weight:bold; }
+  @keyframes breathe { 50% { opacity:.35; } }
+
+  #status { color:var(--mut); min-height:20px; text-align:center; padding:0 16px; font-size:13px; letter-spacing:2px; text-transform:uppercase; }
+  label.wake { display:flex; gap:8px; align-items:center; margin:10px; color:var(--mut); font-size:13px; }
+  label.wake input { accent-color:var(--cy); }
+  #log { width:100%; max-width:720px; padding:8px 16px; flex:1; }
+  .msg { padding:10px 14px; margin:8px 0; max-width:85%; line-height:1.5; white-space:pre-wrap; border:1px solid rgba(63,216,255,.25);
+    background:var(--panel); backdrop-filter:blur(4px); clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+  .me { margin-left:auto; border-color:rgba(255,176,32,.35); }
+  .ai { border-left:2px solid var(--cy); }
+  form { width:100%; max-width:720px; display:flex; gap:8px; padding:12px 16px 20px; position:sticky; bottom:0; background:linear-gradient(transparent, var(--bg) 30%); }
+  input#txt { flex:1; background:var(--panel); color:var(--text); border:1px solid rgba(63,216,255,.35); border-radius:4px; padding:12px; font-size:16px; outline:none; }
+  input#txt:focus { border-color:var(--cy); box-shadow:0 0 12px rgba(63,216,255,.35); }
+  form button { background:var(--cy); color:#001018; border:none; border-radius:4px; padding:0 18px; font-weight:700; letter-spacing:2px; cursor:pointer; }
 </style>
 </head>
 <body>
 <header>
   <h1>TITAN</h1>
-  <div>
+  <div class="ctl">
     <select id="lang">
       <option value="ur-PK">Urdu</option>
       <option value="en-US">English</option>
@@ -44,11 +62,36 @@
     <button class="small" id="clear">New chat</button>
   </div>
 </header>
-<button id="orb" aria-label="Talk to Titan"></button>
-<div id="status">Orb dabayein ya "Titan" bolein</div>
+
+<button id="orb" aria-label="Talk to Titan">
+<svg viewBox="0 0 400 400" fill="none">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#3fd8ff" stop-opacity=".25"/><stop offset="1" stop-color="#3fd8ff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <circle cx="200" cy="200" r="190" fill="url(#g)"/>
+  <!-- outer tick ring -->
+  <g class="r s1"><circle cx="200" cy="200" r="185" stroke="#3fd8ff" stroke-opacity=".5" stroke-width="1"/>
+    <circle cx="200" cy="200" r="176" stroke="#3fd8ff" stroke-width="10" stroke-dasharray="1.5 7.7" stroke-opacity=".7"/></g>
+  <!-- broken arcs -->
+  <g class="r s2"><circle cx="200" cy="200" r="158" stroke="#3fd8ff" stroke-width="3" stroke-dasharray="180 40 60 40 120 60" stroke-opacity=".8"/>
+    <circle class="amb" cx="200" cy="200" r="150" stroke="#ffb020" stroke-width="4" stroke-dasharray="70 870" stroke-linecap="round"/></g>
+  <!-- thick segmented band -->
+  <g class="r s3"><circle cx="200" cy="200" r="130" stroke="#1a8fc4" stroke-width="22" stroke-dasharray="14 3" stroke-opacity=".75"/>
+    <circle cx="200" cy="200" r="130" stroke="#03080f" stroke-width="24" stroke-dasharray="0 260 560 0"/></g>
+  <!-- inner fast ring with dots -->
+  <g class="r s4"><circle cx="200" cy="200" r="104" stroke="#3fd8ff" stroke-width="1.5" stroke-dasharray="4 6"/>
+    <circle cx="200" cy="96" r="4" fill="#ffb020"/><circle cx="304" cy="200" r="3" fill="#3fd8ff"/><circle cx="96" cy="200" r="3" fill="#3fd8ff"/></g>
+  <!-- core -->
+  <circle cx="200" cy="200" r="88" stroke="#3fd8ff" stroke-width="2" fill="#03111c" fill-opacity=".85"/>
+  <circle class="core" cx="200" cy="200" r="80" stroke="#3fd8ff" stroke-opacity=".35" stroke-width="1"/>
+  <text x="200" y="208" text-anchor="middle" fill="#d6f6ff" font-size="26" letter-spacing="7" font-family="Segoe UI,Arial" style="filter:drop-shadow(0 0 6px #3fd8ff)">TITAN</text>
+  <text class="label" x="200" y="234" text-anchor="middle" fill="#6fa6bd" font-size="9" letter-spacing="4" font-family="Segoe UI,Arial">ONLINE</text>
+</svg>
+</button>
+<div id="status">Orb dabayein ya likhein</div>
 <label class="wake"><input type="checkbox" id="wake"> "Titan" bol kar jagayein (hands-free)</label>
 <div id="log"></div>
-<form id="f"><input id="txt" placeholder="Ya yahan likhein..." autocomplete="off"><button>Send</button></form>
+<form id="f"><input id="txt" placeholder="Command likhein..." autocomplete="off"><button>SEND</button></form>
 <script src="app.js"></script>
 </body>
 </html>
