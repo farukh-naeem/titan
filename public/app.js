@@ -42,7 +42,7 @@ async function weather() {
     const p = g.results?.[0]; if (!p) { $("#wxTxt").textContent = "Shehar nahi mila"; return; }
     const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code`)).json();
     const [ic, tx] = WX(w.current.weather_code); $("#wxIcon").textContent = ic; $("#wxTxt").textContent = tx; $("#temp").textContent = Math.round(w.current.temperature_2m) + "°C";
-  } catch { $("#wxTxt").textContent = "Mausam nahi mila"; }
+  } catch { document.querySelector(".wx").style.display = "none"; }
 }
 greet(); clock(); weather(); setInterval(clock, 10000); setInterval(greet, 600000); setInterval(weather, 1800000);
 
@@ -54,7 +54,11 @@ async function api(path, body) {
 }
 
 // ---------- login screen ----------
-function showLogin(msg) { $("#login").hidden = false; $("#lgMsg").textContent = msg || ""; setTimeout(() => ($("#lgEmail").value ? $("#lgPass") : $("#lgEmail")).focus(), 50); }
+function showLogin(msg) {
+  const wasHidden = $("#login").hidden; $("#login").hidden = false; if (msg) $("#lgMsg").textContent = msg;
+  // focus only the first time, and never steal the cursor while the user is typing
+  if (wasHidden) setTimeout(() => { if (!$("#login").contains(document.activeElement)) ($("#lgEmail").value ? $("#lgPass") : $("#lgEmail")).focus(); }, 50);
+}
 $("#lgEmail").value = S("email");
 $("#lgEye").onclick = () => { const p = $("#lgPass"); p.type = p.type === "password" ? "text" : "password"; };
 $("#lgForgot").onclick = e => { e.preventDefault(); $("#lgMsg").className = "lg-msg info"; $("#lgMsg").textContent = "Password Render mein titan → Environment → APP_PASSWORD mein hai."; };
@@ -114,13 +118,13 @@ refresh(); setInterval(refresh, 60000);
 
 // ---------- chat ----------
 function drawChat() {
-  const list = histFull ? chat : chat.slice(-4);
-  log.innerHTML = list.length ? list.map(m => `<div class="msg ${m.who}"><b>${m.who === "me" ? "You:" : "Titan:"}</b><span>${esc(m.text)}</span></div>`).join("") : `<div class="msg ai"><b>Titan:</b><span>Salam! Main hazir hoon. Mic dabayein ya likhein.</span></div>`;
+  const list = histFull ? chat : chat.slice(-30);
+  log.innerHTML = list.length ? list.map(m => `<div class="msg ${m.who}"><b>${m.who === "me" ? "Aap" : "Titan"}</b><span>${esc(m.text)}</span></div>`).join("") : `<div class="msg ai"><b>Titan</b><span>Salam! Main hazir hoon. Neeche likhein, ya mic dabayein aur bolein.</span></div>`;
   log.scrollTop = log.scrollHeight;
 }
 function add(text, who) { chat.push({ who, text }); drawChat(); }
 drawChat();
-$("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Close" : "🕘 History"; drawChat(); };
+$("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Band karein" : "🕘 Poori history"; drawChat(); };
 
 // ---------- voice ----------
 const OA_VOICES = [["onyx", "ChatGPT Mard (gehri)"], ["ash", "ChatGPT Mard (saaf)"], ["echo", "ChatGPT Mard (narm)"], ["coral", "ChatGPT Aurat (garam)"], ["nova", "ChatGPT Aurat (josh)"], ["shimmer", "ChatGPT Aurat (narm)"]];
@@ -211,7 +215,7 @@ async function ask(text) {
   const t0 = Date.now(); beep();
   const live = document.createElement("div"); live.className = "msg ai live"; $("#log")?.appendChild(live);
   const showLive = (p) => { const secs = Math.round((Date.now() - t0) / 1000);
-    live.innerHTML = `<b>Titan:</b><span>${(p.done || []).map(esc).join("<br>")}${p.done?.length ? "<br>" : ""}⏳ ${esc(p.now || "Soch raha hoon")}... (${secs}s)</span>`;
+    live.innerHTML = `<b>Titan</b><span>${(p.done || []).map(esc).join("<br>")}${p.done?.length ? "<br>" : ""}⏳ ${esc(p.now || "Soch raha hoon")}... (${secs}s)</span>`;
     status(`${p.now || "Soch raha hoon"}... ${secs}s`); const l = $("#log"); if (l) l.scrollTop = l.scrollHeight; };
   showLive({});
   const poll = setInterval(async () => { try { showLive(await api("/api/progress")); } catch {} }, 1000);
