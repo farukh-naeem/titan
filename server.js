@@ -77,7 +77,15 @@ const LABEL = { gmail_search: "Emails dhoond raha hoon", gmail_read: "Email parh
   web_search: "Internet par dhoond raha hoon", save_note: "Note save kar raha hoon", search_notes: "Notes dekh raha hoon", add_task: "Task bana raha hoon",
   add_reminder: "Reminder laga raha hoon", whatsapp_send: "WhatsApp bhej raha hoon" };
 const toolLabel = n => LABEL[n] || (n.startsWith("officeflow_") ? "OfficeFlow check kar raha hoon" : n.replace(/_/g, " ") + " chala raha hoon");
+// Actions that change or send things need a real "yes" from the user in their latest message,
+// not just confirmed=true from the AI (protects against tricks hidden inside emails/web pages).
+const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance))$/;
+const YES = /(^|[^a-z])(haan|han|haa|ha|ji|jee|yes|yeah|yep|ok|okay|theek|thik|done|confirm|confirmed|zaroor|bilkul|kar\s*do|kardo|bhej\s*do|sure|go ahead)([^a-z]|$)|ہاں|ہا|جی|ٹھیک|کر دو|بھیج دو|ضرور|بالکل|हाँ|हां|जी|ठीक/i;
 async function runTool(name, input) {
+  if (RISKY.test(name) && input?.confirmed && !YES.test(turn.userText || "")) {
+    turn.tools.push(`${name} blocked`);
+    return { error: "User ne apne aakhri message mein haan nahi kaha. Pehle poori detail bata kar user se saaf haan lo, phir dobara chalao." };
+  }
   turn.now = toolLabel(name); turn.done = turn.done || [];
   const t0 = Date.now(); try { return await runToolInner(name, input); } finally { const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); turn.done.push(turn.now + " ✓"); turn.now = "Jawab tayyar kar raha hoon"; console.log(`tool ${name}: ${sec}s`); }
 }
@@ -104,7 +112,13 @@ async function runToolInner(name, input) {
     case "add_task": { const t = { id: id(), title: input.title, due: input.due || "", priority: input.priority || "medium", done: false, created: now() }; db.tasks.push(t); out = { added: t }; break; }
     case "list_tasks": out = { tasks: db.tasks.filter(t => input.include_done || !t.done) }; break;
     case "complete_task": { const t = db.tasks.find(t => t.id === input.id); if (t) t.done = true; out = { ok: !!t }; break; }
-    case "add_reminder": { const r = { id: id(), text: input.text, at: input.at, fired: false }; db.reminders.push(r); out = { added: r }; break; }
+    case "add_reminder": {
+      let at = String(input.at || "").trim();
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(at)) at += "+05:00";   // no timezone given -> Pakistan time
+      const ms = Date.parse(at);
+      if (isNaN(ms)) { out = { error: "Waqt samajh nahi aaya. ISO format do, maslan 2026-12-08T10:00:00+05:00" }; break; }
+      if (ms < Date.now() - 60000) { out = { error: "Ye waqt guzar chuka hai. User se sahi waqt poocho." }; break; }
+      const r = { id: id(), text: String(input.text || "").slice(0, 300), at: new Date(ms).toISOString(), fired: false }; db.reminders.push(r); out = { added: r }; break; }
     case "list_reminders": out = { reminders: db.reminders.filter(r => !r.fired) }; break;
     default: out = { error: "unknown tool" };
   }
@@ -139,7 +153,7 @@ async function chat(userText, channel = "app") {
   try { return await chatInner(userText, channel); } finally { turn.busy = false; }
 }
 async function chatInner(userText, channel = "app") {
-  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true };
+  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true, userText };
   if (!API_KEY && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady()) {
@@ -181,7 +195,8 @@ const APP_EMAIL = (process.env.APP_EMAIL || "").trim().toLowerCase();
 const sha = s => crypto.createHash("sha256").update(String(s)).digest("hex");
 const same = (a, b) => { const x = Buffer.from(sha(a)), y = Buffer.from(sha(b)); return crypto.timingSafeEqual(x, y); };
 const fails = new Map(); // ip -> { n, until }
-const ipOf = req => (req.get("x-forwarded-for") || req.ip || "").split(",")[0].trim();
+// Render's proxy appends the real client IP at the END; earlier entries can be faked by the caller
+const ipOf = req => (req.get("x-forwarded-for") || req.ip || "").split(",").pop().trim();
 function validSession(tok) {
   if (!tok) return false;
   const db = load(); const h = sha(tok);
@@ -273,7 +288,7 @@ app.get("/auth/google/callback", async (req, res) => {
 <p>Isay hamesha ke liye save karne ke liye: Render &rarr; titan &rarr; Environment mein naya variable banayein:</p>
 <p><b>GOOGLE_REFRESH_TOKEN</b></p><textarea style="width:100%;height:90px">${rt}</textarea>
 <p>Ye token kisi ko na dikhayein. Save karne ke baad <a style="color:#f5b942" href="/">Titan par wapas jayein</a>.</p></body>`);
-  } catch (e) { res.status(400).send("Error: " + e.message); }
+  } catch (e) { res.status(400).send("Error: " + String(e.message).replace(/[<>&"]/g, "")); }
 });
 app.get("/api/status", (req, res) => res.json({ google: googleReady(), whatsapp: waReady() }));
 mountWhatsApp(app, chat);

@@ -94,8 +94,8 @@ async function refresh() {
   $("#taskList").innerHTML = d.tasks.length ? [...pend, ...d.tasks.filter(t => t.done).slice(-3)].slice(0, 8).map(t =>
     `<li><input type="checkbox" data-id="${t.id}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${esc(t.title)}</span></li>`).join("") : `<li class="empty">Koi kaam nahi. + dabayein</li>`;
   $$("#taskList input").forEach(c => c.onchange = async () => { await api(`/api/tasks/${c.dataset.id}/toggle`, {}); refresh(); });
-  $("#remList").innerHTML = d.reminders.length ? d.reminders.slice(0, 6).map(r => `<li><span class="dot"></span><b class="warn">${fmtDT(r.at)}</b> ${esc(r.text)}</li>`).join("") : `<li class="empty">Koi reminder nahi</li>`;
-  const nr = d.reminders[0]; $("#sRem").innerHTML = (nr ? fmtT(nr.at) : "--") + " <em>Reminder</em>"; $("#mBellDot").hidden = !d.reminders.length; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
+  $("#remList").innerHTML = d.reminders.length ? d.reminders.slice(0, 6).map(r => `<li><span class="dot"></span><b class="warn">${esc(fmtDT(r.at))}</b> ${esc(r.text)}</li>`).join("") : `<li class="empty">Koi reminder nahi</li>`;
+  const nr = d.reminders[0]; $("#sRem").innerHTML = (nr ? esc(fmtT(nr.at)) : "--") + " <em>Reminder</em>"; $("#mBellDot").hidden = !d.reminders.length; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
   $("#noteList").innerHTML = $("#noteList2").innerHTML = d.notes.length ? d.notes.slice(0, 6).map(n => `<li title="${esc(n.text)}">📄 ${esc(n.text.slice(0, 32))}</li>`).join("") : `<li class="empty">Koi note nahi</li>`;
   const g = d.google;
   if (g) {

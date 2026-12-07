@@ -42,7 +42,8 @@ export function mountWhatsApp(app, chat) {
 
   const seen = new Set();
   app.post("/webhook/whatsapp", (req, res) => {
-    if (APP_SECRET) {
+    if (!APP_SECRET) { console.error("WhatsApp: WA_APP_SECRET set nahi, message rad kiya (security)"); return res.sendStatus(401); }
+    {
       const sig = req.get("x-hub-signature-256") || "";
       const exp = "sha256=" + crypto.createHmac("sha256", APP_SECRET).update(req.rawBody || "").digest("hex");
       if (sig.length !== exp.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(exp))) return res.sendStatus(401);

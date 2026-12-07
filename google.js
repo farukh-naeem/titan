@@ -67,7 +67,9 @@ function bodyText(p) {
   return "";
 }
 
+const oneLine = s => String(s || "").replace(/[\r\n]+/g, " ").trim();   // stop header injection (hidden Bcc etc.)
 function rawEmail({ to, subject, body }) {
+  to = oneLine(to); subject = oneLine(subject);
   const subj = "=?UTF-8?B?" + Buffer.from(subject || "").toString("base64") + "?=";
   const msg = `To: ${to}\r\nSubject: ${subj}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n${body || ""}`;
   return Buffer.from(msg).toString("base64url");
@@ -108,7 +110,7 @@ export async function runGoogleTool(name, i) {
       return { emails: out };
     }
     case "gmail_read": {
-      const d = await g(`${GM}/messages/${i.id}?format=full`);
+      const d = await g(`${GM}/messages/${encodeURIComponent(i.id)}?format=full`);
       return { from: hdr(d, "from"), to: hdr(d, "to"), subject: hdr(d, "subject"), date: hdr(d, "date"), body: bodyText(d.payload).slice(0, 6000) };
     }
     case "gmail_draft": {
@@ -123,7 +125,7 @@ export async function runGoogleTool(name, i) {
     case "gmail_trash": {
       if (!i.confirmed) return { error: "Pehle user se confirm karo." };
       const ids = (i.ids || []).slice(0, 50);
-      const res = await Promise.allSettled(ids.map(id => g(`${GM}/messages/${id}/trash`, { method: "POST" })));
+      const res = await Promise.allSettled(ids.map(id => g(`${GM}/messages/${encodeURIComponent(id)}/trash`, { method: "POST" })));
       const failed = res.filter(r => r.status === "rejected");
       if (failed.length && /insufficient|scope|403/i.test(String(failed[0].reason?.message))) return { error: "Delete ki ijazat nahi. User ko bolo Settings mein Google dobara connect kare." };
       return { trashed: res.length - failed.length, failed: failed.length };
@@ -147,7 +149,7 @@ export async function runGoogleTool(name, i) {
         catch (e) { console.log("batchModify failed, one-by-one:", e.message); fast = false; break; }
       }
       if (!fast) for (let k = 0; k < ids.length; k += 25)  // fallback: official trash endpoint, 25 at a time
-        await Promise.all(ids.slice(k, k + 25).map(id => g(`${GM}/messages/${id}/trash`, { method: "POST" }).catch(() => {})));
+        await Promise.all(ids.slice(k, k + 25).map(id => g(`${GM}/messages/${encodeURIComponent(id)}/trash`, { method: "POST" }).catch(() => {})));
       return { trashed: ids.length, more_left: !!pageToken, note: pageToken ? "Aur emails baqi hain, dobara chalao." : "Sab Trash mein chali gayi." };
     }
     case "calendar_list": {
@@ -166,7 +168,7 @@ export async function runGoogleTool(name, i) {
     }
     case "calendar_delete": {
       if (!i.confirmed) return { error: "Pehle user se confirm karo." };
-      await g(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${i.id}`, { method: "DELETE" });
+      await g(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(i.id)}`, { method: "DELETE" });
       return { deleted: true };
     }
   }
