@@ -1,0 +1,132 @@
+import express from "express";
+import fs from "fs";
+import path from "path";
+import crypto from "crypto";
+
+const PORT = process.env.PORT || 3000;
+const API_KEY = process.env.ANTHROPIC_API_KEY;
+const PASSWORD = process.env.APP_PASSWORD || "";
+const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
+const DATA_DIR = process.env.DATA_DIR || "./data";
+const DB_FILE = path.join(DATA_DIR, "titan.json");
+
+// ---------- simple JSON storage ----------
+fs.mkdirSync(DATA_DIR, { recursive: true });
+function load() {
+  try { return JSON.parse(fs.readFileSync(DB_FILE, "utf8")); }
+  catch { return { notes: [], tasks: [], reminders: [], history: [] }; }
+}
+function save(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+const id = () => crypto.randomBytes(3).toString("hex");
+const now = () => new Date().toISOString();
+
+// ---------- tools Titan can use ----------
+const tools = [
+  { name: "save_note", description: "Save a note / fact / idea to the user's second brain memory.",
+    input_schema: { type: "object", properties: { text: { type: "string" }, tag: { type: "string" } }, required: ["text"] } },
+  { name: "search_notes", description: "Search saved notes. Empty query returns latest notes.",
+    input_schema: { type: "object", properties: { query: { type: "string" } } } },
+  { name: "delete_note", description: "Delete a note by id.",
+    input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "add_task", description: "Add a to-do task.",
+    input_schema: { type: "object", properties: { title: { type: "string" }, due: { type: "string", description: "ISO date or free text" }, priority: { type: "string", enum: ["low", "medium", "high"] } }, required: ["title"] } },
+  { name: "list_tasks", description: "List tasks.",
+    input_schema: { type: "object", properties: { include_done: { type: "boolean" } } } },
+  { name: "complete_task", description: "Mark a task done by id.",
+    input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "add_reminder", description: "Set a reminder. 'at' must be an ISO 8601 datetime with timezone offset.",
+    input_schema: { type: "object", properties: { text: { type: "string" }, at: { type: "string" } }, required: ["text", "at"] } },
+  { name: "list_reminders", description: "List upcoming reminders.",
+    input_schema: { type: "object", properties: {} } },
+  { type: "web_search_20250305", name: "web_search", max_uses: 3 }
+];
+
+function runTool(name, input) {
+  const db = load();
+  let out;
+  switch (name) {
+    case "save_note": { const n = { id: id(), text: input.text, tag: input.tag || "", created: now() }; db.notes.push(n); out = { saved: n }; break; }
+    case "search_notes": {
+      const q = (input.query || "").toLowerCase();
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = db.notes.filter(n => !words.length || words.some(w => (n.text + " " + n.tag).toLowerCase().includes(w)));
+      out = { notes: hits.slice(-30) }; break; }
+    case "delete_note": { const b = db.notes.length; db.notes = db.notes.filter(n => n.id !== input.id); out = { deleted: b !== db.notes.length }; break; }
+    case "add_task": { const t = { id: id(), title: input.title, due: input.due || "", priority: input.priority || "medium", done: false, created: now() }; db.tasks.push(t); out = { added: t }; break; }
+    case "list_tasks": out = { tasks: db.tasks.filter(t => input.include_done || !t.done) }; break;
+    case "complete_task": { const t = db.tasks.find(t => t.id === input.id); if (t) t.done = true; out = { ok: !!t }; break; }
+    case "add_reminder": { const r = { id: id(), text: input.text, at: input.at, fired: false }; db.reminders.push(r); out = { added: r }; break; }
+    case "list_reminders": out = { reminders: db.reminders.filter(r => !r.fired) }; break;
+    default: out = { error: "unknown tool" };
+  }
+  save(db);
+  return out;
+}
+
+const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur second brain.
+- Jawab chhote, saaf aur bolne layaq do (2-4 jumlay), kyun ke jawab awaz mein suna jayega. Markdown, tables, bullets ya emoji mat use karo.
+- User jis zuban mein bole (Roman Urdu / Urdu / English) usi mein jawab do.
+- Notes, tasks aur reminders ke liye tools use karo. Koi zaroori baat ho to save_note se yaad rakho.
+- Kisi cheez ka pata na ho to guess mat karo: notes check karo ya web_search karo, warna saaf bata do.
+- Abhi ka waqt: ${new Date().toISOString()} (user ka timezone Pakistan, UTC+5, jab tak woh kuch aur na kahe).`;
+
+async function claude(messages) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 1024, system: SYSTEM(), tools, messages })
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error?.message || JSON.stringify(j));
+  return j;
+}
+
+async function chat(userText) {
+  const db = load();
+  const messages = [...db.history.slice(-20), { role: "user", content: userText }];
+  for (let i = 0; i < 8; i++) {
+    const res = await claude(messages);
+    messages.push({ role: "assistant", content: res.content });
+    const uses = res.content.filter(b => b.type === "tool_use");
+    if (res.stop_reason !== "tool_use" || !uses.length) {
+      const reply = res.content.filter(b => b.type === "text").map(b => b.text).join(" ").trim();
+      const d = load();
+      d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
+      save(d);
+      return reply;
+    }
+    messages.push({ role: "user", content: uses.map(u => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(runTool(u.name, u.input)) })) });
+  }
+  return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
+}
+
+// ---------- web server ----------
+const app = express();
+app.use(express.json());
+app.use(express.static("public"));
+
+app.use("/api", (req, res, next) => {
+  if (PASSWORD && req.get("x-titan-password") !== PASSWORD) return res.status(401).json({ error: "Ghalat password" });
+  next();
+});
+
+app.post("/api/chat", async (req, res) => {
+  if (!API_KEY) return res.status(500).json({ error: "ANTHROPIC_API_KEY set nahi hai" });
+  try { res.json({ reply: await chat(String(req.body.text || "").slice(0, 4000)) }); }
+  catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+});
+
+app.get("/api/data", (req, res) => { const { notes, tasks, reminders } = load(); res.json({ notes, tasks, reminders }); });
+
+// Due reminders: client polls this, gets ones that are due and marks them fired
+app.get("/api/due", (req, res) => {
+  const db = load(); const t = Date.now();
+  const due = db.reminders.filter(r => !r.fired && Date.parse(r.at) <= t);
+  due.forEach(r => r.fired = true); save(db);
+  res.json({ due });
+});
+
+app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
+
+app.get("/health", (req, res) => res.send("ok"));
+app.listen(PORT, () => console.log(`Titan running on :${PORT}`));

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Titan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<meta name="theme-color" content="#0b0f1a">
+<style>
+  :root { --gold:#f5b942; --bg:#0b0f1a; --card:#151b2b; --text:#e8ecf4; --mut:#8a93a8; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; max-width:640px; padding:16px; display:flex; justify-content:space-between; align-items:center; }
+  h1 { margin:0; font-size:22px; letter-spacing:4px; color:var(--gold); }
+  select, button.small { background:var(--card); color:var(--text); border:1px solid #2a3350; border-radius:8px; padding:6px 10px; font-size:14px; }
+  #orb { width:180px; height:180px; border-radius:50%; margin:24px 0 8px; border:none; cursor:pointer;
+    background:radial-gradient(circle at 35% 35%, #ffd981, var(--gold) 45%, #8a5a00); box-shadow:0 0 40px #f5b94255; transition:transform .2s; }
+  #orb.listening { animation:pulse 1.2s infinite; }
+  #orb.thinking { animation:spin 1s linear infinite; background:radial-gradient(circle at 30% 30%, #9fd3ff, #3b82f6 50%, #1e3a8a); }
+  @keyframes pulse { 0%,100%{transform:scale(1);box-shadow:0 0 30px #f5b94255} 50%{transform:scale(1.07);box-shadow:0 0 70px #f5b942aa} }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #status { color:var(--mut); min-height:22px; text-align:center; padding:0 16px; }
+  label.wake { display:flex; gap:8px; align-items:center; margin:10px; color:var(--mut); }
+  #log { width:100%; max-width:640px; padding:16px; flex:1; }
+  .msg { padding:10px 14px; border-radius:12px; margin:8px 0; max-width:85%; line-height:1.45; white-space:pre-wrap; }
+  .me { background:#23304f; margin-left:auto; }
+  .ai { background:var(--card); border-left:3px solid var(--gold); }
+  form { width:100%; max-width:640px; display:flex; gap:8px; padding:12px 16px 20px; position:sticky; bottom:0; background:var(--bg); }
+  input { flex:1; background:var(--card); color:var(--text); border:1px solid #2a3350; border-radius:10px; padding:12px; font-size:16px; }
+  form button { background:var(--gold); color:#000; border:none; border-radius:10px; padding:0 18px; font-weight:bold; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TITAN</h1>
+  <div>
+    <select id="lang">
+      <option value="ur-PK">Urdu</option>
+      <option value="en-US">English</option>
+      <option value="hi-IN">Hindi/Roman</option>
+    </select>
+    <button class="small" id="clear">New chat</button>
+  </div>
+</header>
+<button id="orb" aria-label="Talk to Titan"></button>
+<div id="status">Orb dabayein ya "Titan" bolein</div>
+<label class="wake"><input type="checkbox" id="wake"> "Titan" bol kar jagayein (hands-free)</label>
+<div id="log"></div>
+<form id="f"><input id="txt" placeholder="Ya yahan likhein..." autocomplete="off"><button>Send</button></form>
+<script src="app.js"></script>
+</body>
+</html>
