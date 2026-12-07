@@ -1,85 +1,160 @@
 const $ = s => document.querySelector(s);
-const orb = $("#orb"), status = $("#status"), log = $("#log");
+const $$ = s => [...document.querySelectorAll(s)];
+const orb = $("#orb"), statusEl = $("#status"), log = $("#log");
 let pass = localStorage.getItem("titan_pass") || "";
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const WAKE = /\b(titan|ٹائٹن|टाइटन|taitan|tighten)\b/i;
-let busy = false, rec = null, wakeOn = false;
-const lbl = () => document.querySelector("#orb .label");
-new MutationObserver(() => { const c = orb.className; if (lbl()) lbl().textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }).observe(orb, { attributes: true, attributeFilter: ["class"] });
+let busy = false, rec = null, wakeOn = false, speaking = false, histFull = false, chat = [];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const status = t => statusEl.textContent = t;
 
-$("#lang").value = localStorage.getItem("titan_lang") || "ur-PK";
-$("#lang").onchange = e => localStorage.setItem("titan_lang", e.target.value);
+// ---------- settings ----------
+const S = k => localStorage.getItem("titan_" + k) || "";
+const setS = (k, v) => localStorage.setItem("titan_" + k, v);
+$("#lang").value = S("lang") || "ur-PK"; $("#lang").onchange = e => setS("lang", e.target.value);
+$("#nameIn").value = S("name"); $("#nameIn").onchange = e => { setS("name", e.target.value.trim()); greet(); };
+$("#cityIn").value = S("city") || "Lahore"; $("#cityIn").onchange = e => { setS("city", e.target.value.trim()); weather(); };
+function theme(t) { document.body.dataset.theme = t; setS("theme", t); $$(".themes button").forEach(b => b.classList.toggle("sel", b.dataset.t === t)); }
+theme(S("theme") || "blue"); $$(".themes button").forEach(b => b.onclick = () => theme(b.dataset.t));
+if (S("avatar")) $("#avatarImg").src = S("avatar");
+$("#avatarIn").onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => {
+  const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d"); const m = Math.min(img.width, img.height);
+  x.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160); const d = c.toDataURL("image/jpeg", .85); setS("avatar", d); $("#avatarImg").src = d; }; img.src = URL.createObjectURL(f); };
 
-function add(text, who) { const d = document.createElement("div"); d.className = "msg " + who; d.textContent = text; log.appendChild(d); d.scrollIntoView({ behavior: "smooth" }); }
+// ---------- clock, greeting, weather ----------
+function greet() {
+  const h = new Date().getHours(), n = S("name");
+  const g = h < 12 ? "Subah Bakhair" : h < 17 ? "Dopehar Bakhair" : h < 21 ? "Shaam Bakhair" : "Shab Bakhair";
+  $("#greet").textContent = n ? `${g}, ${n}` : g; $("#avatarTxt").textContent = (n || "T")[0].toUpperCase();
+}
+function clock() {
+  const d = new Date();
+  $("#time").textContent = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  $("#date").textContent = "📅 " + d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+}
+const WX = c => c === 0 ? ["☀️", "Saaf"] : c <= 3 ? ["⛅", "Kuch badal"] : c <= 48 ? ["🌫️", "Dhund"] : c <= 67 ? ["🌧️", "Barish"] : c <= 77 ? ["❄️", "Barf"] : c <= 82 ? ["🌦️", "Bauchhar"] : ["⛈️", "Toofan"];
+async function weather() {
+  const city = S("city") || "Lahore"; $("#city").textContent = city;
+  try {
+    const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(city))).json();
+    const p = g.results?.[0]; if (!p) { $("#wxTxt").textContent = "Shehar nahi mila"; return; }
+    const w = await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,weather_code`)).json();
+    const [ic, tx] = WX(w.current.weather_code); $("#wxIcon").textContent = ic; $("#wxTxt").textContent = tx; $("#temp").textContent = Math.round(w.current.temperature_2m) + "°C";
+  } catch { $("#wxTxt").textContent = "Mausam nahi mila"; }
+}
+greet(); clock(); weather(); setInterval(clock, 10000); setInterval(greet, 600000); setInterval(weather, 1800000);
 
+// ---------- API ----------
 async function api(path, body) {
   const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", "x-titan-password": pass }, body: body ? JSON.stringify(body) : undefined });
   if (r.status === 401) { pass = prompt("Titan password:") || ""; localStorage.setItem("titan_pass", pass); return api(path, body); }
   const j = await r.json(); if (!r.ok) throw new Error(j.error || "Error"); return j;
 }
+const fmtT = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
+const fmtDT = iso => { const d = new Date(iso); if (isNaN(d)) return iso; const today = d.toDateString() === new Date().toDateString(); return (today ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " ") + fmtT(iso); };
+
+// ---------- dashboard ----------
+async function refresh() {
+  let d; try { d = await api("/api/dashboard"); } catch { return; }
+  const pend = d.tasks.filter(t => !t.done);
+  $("#sTask").textContent = pend.length + " Tasks"; $("#taskCount").textContent = `(${pend.length})`;
+  $("#taskList").innerHTML = d.tasks.length ? [...pend, ...d.tasks.filter(t => t.done).slice(-3)].slice(0, 8).map(t =>
+    `<li><input type="checkbox" data-id="${t.id}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${esc(t.title)}</span></li>`).join("") : `<li class="empty">Koi kaam nahi. + dabayein</li>`;
+  $$("#taskList input").forEach(c => c.onchange = async () => { await api(`/api/tasks/${c.dataset.id}/toggle`, {}); refresh(); });
+  $("#remList").innerHTML = d.reminders.length ? d.reminders.slice(0, 6).map(r => `<li><span class="dot"></span><b class="warn">${fmtDT(r.at)}</b> ${esc(r.text)}</li>`).join("") : `<li class="empty">Koi reminder nahi</li>`;
+  const nr = d.reminders[0]; $("#sRem").textContent = nr ? fmtT(nr.at) : "--"; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
+  $("#noteList").innerHTML = d.notes.length ? d.notes.slice(0, 6).map(n => `<li title="${esc(n.text)}">📄 ${esc(n.text.slice(0, 32))}</li>`).join("") : `<li class="empty">Koi note nahi</li>`;
+  const g = d.google;
+  if (g) {
+    $("#sMeet").textContent = g.meetings.length + " Meetings"; $("#sMeetNext").textContent = g.meetings[0] ? "Agli: " + fmtT(g.meetings[0].start) : "Aaj aur koi nahi";
+    $("#sMail").textContent = g.unread == null ? "--" : g.unread + (g.unreadMore ? "+" : "") + " New";
+  } else { $("#sMeet").textContent = "--"; $("#sMeetNext").textContent = "Connect Google"; $("#sMail").textContent = "--"; }
+  const st = d.status, set = (el, ok, a, b) => { $(el).textContent = ok ? a : b; $(el).className = ok ? "ok" : "bad"; };
+  set("#cGoogle", st.google, "● Connected", "● Not connected"); set("#cWa", st.whatsapp, "● Connected", "● Not connected");
+  $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
+  $("#cBrain").textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); $("#cBrain").className = st.brain === "none" ? "bad" : "ok";
+  $("#gbtn").style.display = st.google ? "none" : ""; $("#gbtn").onclick = () => location.href = "/auth/google?p=" + encodeURIComponent(pass);
+  if (!chat.length && d.history.length) { chat = d.history.map(m => ({ who: m.role === "user" ? "me" : "ai", text: String(m.content) })); drawChat(); }
+}
+refresh(); setInterval(refresh, 60000);
+
+// ---------- chat ----------
+function drawChat() {
+  const list = histFull ? chat : chat.slice(-4);
+  log.innerHTML = list.length ? list.map(m => `<div class="msg ${m.who}"><b>${m.who === "me" ? "You:" : "Titan:"}</b><span>${esc(m.text)}</span></div>`).join("") : `<div class="msg ai"><b>Titan:</b><span>Salam! Main hazir hoon. Mic dabayein ya likhein.</span></div>`;
+  log.scrollTop = log.scrollHeight;
+}
+function add(text, who) { chat.push({ who, text }); drawChat(); }
+drawChat();
+$("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Close" : "🕘 History"; drawChat(); };
 
 function speak(text) {
   return new Promise(res => {
     if (!window.speechSynthesis) return res();
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const lang = $("#lang").value;
-    const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang.split("-")[0]));
-    if (v) u.voice = v; u.lang = v ? v.lang : lang;
-    u.onend = u.onerror = res; speechSynthesis.speak(u);
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); const lang = $("#lang").value;
+    const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang.split("-")[0])); if (v) u.voice = v; u.lang = v ? v.lang : lang;
+    speaking = true; u.onend = u.onerror = () => { speaking = false; res(); }; speechSynthesis.speak(u);
   });
 }
+function setOrb(c) { orb.className = c; $("#mic").classList.toggle("on", c === "listening"); const l = $("#orb .label"); l.textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }
 
 async function ask(text) {
   text = text.trim(); if (!text || busy) return;
-  busy = true; stopRec(); add(text, "me");
-  orb.className = "thinking"; status.textContent = "Titan soch raha hai...";
-  try { const { reply } = await api("/api/chat", { text }); add(reply, "ai"); status.textContent = "Bol raha hai..."; await speak(reply); }
+  busy = true; stopRec(); add(text, "me"); setOrb("thinking"); status("Titan soch raha hai...");
+  try { const { reply } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); status("Bol raha hai..."); await speak(reply); refresh(); }
   catch (e) { add("Error: " + e.message, "ai"); }
-  busy = false; orb.className = ""; status.textContent = wakeOn ? 'Sun raha hai... "Titan" bolein' : "Orb dabayein ya likhein";
+  busy = false; setOrb(""); status(wakeOn ? 'Sun raha hai... "Titan" bolein' : "Mic dabayein ya likhein");
   if (wakeOn) startWake();
 }
-
 function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } }
-
 function listenOnce() {
   if (!SR) return alert("Is browser mein voice nahi chalti. Chrome use karein.");
+  if (orb.className === "listening") { stopRec(); setOrb(""); return; }
   stopRec(); speechSynthesis.cancel();
-  rec = new SR(); rec.lang = $("#lang").value; rec.interimResults = true;
-  let final = "";
-  orb.className = "listening"; status.textContent = "Boliye...";
-  rec.onresult = e => { final = [...e.results].map(r => r[0].transcript).join(" "); status.textContent = final; };
-  rec.onend = () => { rec = null; orb.className = ""; if (final) ask(final.replace(WAKE, "").trim() || final); else { status.textContent = "Kuch suna nahi"; if (wakeOn) startWake(); } };
+  rec = new SR(); rec.lang = $("#lang").value; rec.interimResults = true; let final = "";
+  setOrb("listening"); status("Boliye...");
+  rec.onresult = e => { final = [...e.results].map(r => r[0].transcript).join(" "); status(final); };
+  rec.onend = () => { rec = null; setOrb(""); if (final) ask(final.replace(WAKE, "").trim() || final); else { status("Kuch suna nahi"); if (wakeOn) startWake(); } };
   rec.start();
 }
-
 function startWake() {
   if (!SR || busy) return; stopRec();
-  rec = new SR(); rec.lang = $("#lang").value; rec.continuous = true; rec.interimResults = false;
-  rec.onresult = e => {
-    const t = e.results[e.results.length - 1][0].transcript;
-    if (WAKE.test(t)) {
-      const rest = t.split(WAKE).pop().trim();
-      if (rest.length > 3) ask(rest);
-      else { stopRec(); speak("Ji?").then(listenOnce); }
-    }
-  };
+  rec = new SR(); rec.lang = $("#lang").value; rec.continuous = true;
+  rec.onresult = e => { const t = e.results[e.results.length - 1][0].transcript;
+    if (WAKE.test(t)) { const rest = t.split(WAKE).pop().trim(); if (rest.length > 3) ask(rest); else { stopRec(); speak("Ji?").then(listenOnce); } } };
   rec.onend = () => { if (wakeOn && !busy) setTimeout(startWake, 300); };
   try { rec.start(); } catch {}
 }
-
-orb.onclick = listenOnce;
-$("#wake").onchange = e => { wakeOn = e.target.checked; if (wakeOn) { startWake(); status.textContent = 'Sun raha hai... "Titan" bolein'; } else { stopRec(); status.textContent = "Orb dabayein ya likhein"; } };
+orb.onclick = listenOnce; $("#mic").onclick = listenOnce;
+$("#wake").onchange = e => { wakeOn = e.target.checked; if (wakeOn) { startWake(); status('Sun raha hai... "Titan" bolein'); } else { stopRec(); status("Mic dabayein ya likhein"); } };
 $("#f").onsubmit = e => { e.preventDefault(); const t = $("#txt").value; $("#txt").value = ""; ask(t); };
-$("#clear").onclick = async () => { await api("/api/reset-chat", {}); log.innerHTML = ""; };
+$("#clear").onclick = async () => { await api("/api/reset-chat", {}); chat = []; drawChat(); };
 
+// quick actions
+$$("[data-cmd]").forEach(b => b.onclick = () => ask(b.dataset.cmd));
+$$("[data-fill]").forEach(b => b.onclick = () => { $("#txt").value = b.dataset.fill; $("#txt").focus(); });
+$$("[data-go]").forEach(b => b.onclick = () => { $$("nav a").forEach(a => a.classList.toggle("on", a === b)); const el = document.getElementById(b.dataset.go); (el || document.body).scrollIntoView({ behavior: "smooth" }); });
+async function quickNote() { const t = prompt("Note likhein:"); if (t?.trim()) { await api("/api/notes", { text: t.trim() }); refresh(); } }
+$("#qNote").onclick = quickNote; $("#addNote").onclick = quickNote;
+$("#addTask").onclick = async () => { const t = prompt("Naya kaam:"); if (t?.trim()) { await api("/api/tasks", { title: t.trim() }); refresh(); } };
+
+// ---------- sound wave animation ----------
+const cv = $("#wave"), cx = cv.getContext("2d"); let ph = 0;
+function wave() {
+  const w = cv.width = cv.clientWidth * devicePixelRatio, h = cv.height = cv.clientHeight * devicePixelRatio;
+  const col = getComputedStyle(document.body).getPropertyValue("--cy").trim();
+  const act = orb.className === "listening" ? 1 : speaking ? .85 : orb.className === "thinking" ? .45 : .12;
+  ph += .08; cx.clearRect(0, 0, w, h); cx.fillStyle = col; const mid = h / 2, gap = h * .55, bars = 26, bw = Math.max(2, w / 260);
+  for (const side of [-1, 1]) for (let i = 0; i < bars; i++) {
+    const x = w / 2 + side * (gap + i * bw * 3.2); if (x < 0 || x > w) continue;
+    const fall = 1 - i / bars, amp = (Math.sin(ph * 1.7 + i * .9) * .5 + .5) * (Math.sin(ph * .6 + i * .35) * .5 + .5);
+    const bh = Math.max(2, h * .42 * fall * (act * amp + .04));
+    cx.globalAlpha = .25 + .75 * fall; cx.fillRect(x - bw / 2, mid - bh, bw, bh * 2);
+  }
+  requestAnimationFrame(wave);
+}
+wave();
+
+// reminders in app (when WhatsApp is not set up)
 if ("Notification" in window && Notification.permission === "default") Notification.requestPermission();
-setInterval(async () => {
-  try { const { due } = await api("/api/due"); for (const r of due) { add("Reminder: " + r.text, "ai"); speak("Reminder: " + r.text); if (Notification.permission === "granted") new Notification("Titan", { body: r.text }); } } catch {}
-}, 30000);
-
-// Google connect button
-api("/api/status").then(s => {
-  const b = $("#gbtn");
-  if (!s.google) { b.style.display = ""; b.onclick = () => location.href = "/auth/google?p=" + encodeURIComponent(pass); }
-}).catch(() => {});
+setInterval(async () => { try { const { due } = await api("/api/due"); for (const r of due) { add("⏰ Reminder: " + r.text, "ai"); speak("Reminder: " + r.text); if (Notification.permission === "granted") new Notification("Titan", { body: r.text }); refresh(); } } catch {} }, 30000);

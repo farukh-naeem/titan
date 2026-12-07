@@ -7,91 +7,122 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg">
 <meta name="theme-color" content="#03080f">
-<style>
-  :root { --cy:#3fd8ff; --cy2:#1a8fc4; --amb:#ffb020; --bg:#03080f; --panel:rgba(8,30,48,.6); --text:#d6f6ff; --mut:#6fa6bd; }
-  * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; display:flex; flex-direction:column; align-items:center; color:var(--text);
-    font-family:"Segoe UI",system-ui,sans-serif; background:
-      radial-gradient(ellipse at 50% 30%, rgba(30,140,200,.18), transparent 60%),
-      linear-gradient(rgba(63,216,255,.05) 1px, transparent 1px) 0 0/40px 40px,
-      linear-gradient(90deg, rgba(63,216,255,.05) 1px, transparent 1px) 0 0/40px 40px, var(--bg); }
-  header { width:100%; max-width:720px; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
-  h1 { margin:0; font-size:18px; letter-spacing:8px; color:var(--cy); text-shadow:0 0 12px var(--cy); font-weight:600; }
-  .ctl { display:flex; gap:6px; flex-wrap:wrap; }
-  select, button.small { background:var(--panel); color:var(--text); border:1px solid rgba(63,216,255,.35); border-radius:4px;
-    padding:6px 10px; font-size:12px; letter-spacing:1px; text-transform:uppercase; cursor:pointer; }
-  button.small:hover { border-color:var(--cy); box-shadow:0 0 10px rgba(63,216,255,.4); }
-
-  #orb { width:min(320px,80vw); aspect-ratio:1; background:none; border:none; padding:0; cursor:pointer; margin:8px 0 0; filter:drop-shadow(0 0 14px rgba(63,216,255,.45)); }
-  #orb svg { width:100%; height:100%; overflow:visible; }
-  .r { transform-origin:200px 200px; }
-  .s1 { animation:spin 40s linear infinite; } .s2 { animation:spin 22s linear infinite reverse; }
-  .s3 { animation:spin 12s linear infinite; } .s4 { animation:spin 7s linear infinite reverse; }
-  #orb.listening .s3 { animation-duration:3s; } #orb.listening .s4 { animation-duration:2s; }
-  #orb.listening .core { animation:breathe 1s ease-in-out infinite; }
-  #orb.thinking .s1 { animation-duration:6s; } #orb.thinking .s2 { animation-duration:4s; } #orb.thinking .s3 { animation-duration:1.5s; }
-  #orb.thinking .amb { stroke:#ffd060; }
-  #orb.thinking .label, #orb.listening .label { fill:var(--amb); }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  @keyframes breathe { 50% { opacity:.35; } }
-
-  #status { color:var(--mut); min-height:20px; text-align:center; padding:0 16px; font-size:13px; letter-spacing:2px; text-transform:uppercase; }
-  label.wake { display:flex; gap:8px; align-items:center; margin:10px; color:var(--mut); font-size:13px; }
-  label.wake input { accent-color:var(--cy); }
-  #log { width:100%; max-width:720px; padding:8px 16px; flex:1; }
-  .msg { padding:10px 14px; margin:8px 0; max-width:85%; line-height:1.5; white-space:pre-wrap; border:1px solid rgba(63,216,255,.25);
-    background:var(--panel); backdrop-filter:blur(4px); clip-path:polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
-  .me { margin-left:auto; border-color:rgba(255,176,32,.35); }
-  .ai { border-left:2px solid var(--cy); }
-  form { width:100%; max-width:720px; display:flex; gap:8px; padding:12px 16px 20px; position:sticky; bottom:0; background:linear-gradient(transparent, var(--bg) 30%); }
-  input#txt { flex:1; background:var(--panel); color:var(--text); border:1px solid rgba(63,216,255,.35); border-radius:4px; padding:12px; font-size:16px; outline:none; }
-  input#txt:focus { border-color:var(--cy); box-shadow:0 0 12px rgba(63,216,255,.35); }
-  form button { background:var(--cy); color:#001018; border:none; border-radius:4px; padding:0 18px; font-weight:700; letter-spacing:2px; cursor:pointer; }
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
-  <h1>TITAN</h1>
-  <div class="ctl">
-    <select id="lang">
-      <option value="ur-PK">Urdu</option>
-      <option value="en-US">English</option>
-      <option value="hi-IN">Hindi/Roman</option>
-    </select>
-    <button class="small" id="gbtn" style="display:none">Connect Google</button>
-    <button class="small" id="clear">New chat</button>
-  </div>
-</header>
+<div class="app">
 
-<button id="orb" aria-label="Talk to Titan">
-<svg viewBox="0 0 400 400" fill="none">
-  <defs>
-    <radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#3fd8ff" stop-opacity=".25"/><stop offset="1" stop-color="#3fd8ff" stop-opacity="0"/></radialGradient>
-  </defs>
-  <circle cx="200" cy="200" r="190" fill="url(#g)"/>
-  <!-- outer tick ring -->
-  <g class="r s1"><circle cx="200" cy="200" r="185" stroke="#3fd8ff" stroke-opacity=".5" stroke-width="1"/>
-    <circle cx="200" cy="200" r="176" stroke="#3fd8ff" stroke-width="10" stroke-dasharray="1.5 7.7" stroke-opacity=".7"/></g>
-  <!-- broken arcs -->
-  <g class="r s2"><circle cx="200" cy="200" r="158" stroke="#3fd8ff" stroke-width="3" stroke-dasharray="180 40 60 40 120 60" stroke-opacity=".8"/>
-    <circle class="amb" cx="200" cy="200" r="150" stroke="#ffb020" stroke-width="4" stroke-dasharray="70 870" stroke-linecap="round"/></g>
-  <!-- thick segmented band -->
-  <g class="r s3"><circle cx="200" cy="200" r="130" stroke="#1a8fc4" stroke-width="22" stroke-dasharray="14 3" stroke-opacity=".75"/>
-    <circle cx="200" cy="200" r="130" stroke="#03080f" stroke-width="24" stroke-dasharray="0 260 560 0"/></g>
-  <!-- inner fast ring with dots -->
-  <g class="r s4"><circle cx="200" cy="200" r="104" stroke="#3fd8ff" stroke-width="1.5" stroke-dasharray="4 6"/>
-    <circle cx="200" cy="96" r="4" fill="#ffb020"/><circle cx="304" cy="200" r="3" fill="#3fd8ff"/><circle cx="96" cy="200" r="3" fill="#3fd8ff"/></g>
-  <!-- core -->
-  <circle cx="200" cy="200" r="88" stroke="#3fd8ff" stroke-width="2" fill="#03111c" fill-opacity=".85"/>
-  <circle class="core" cx="200" cy="200" r="80" stroke="#3fd8ff" stroke-opacity=".35" stroke-width="1"/>
-  <text x="200" y="208" text-anchor="middle" fill="#d6f6ff" font-size="26" letter-spacing="7" font-family="Segoe UI,Arial" style="filter:drop-shadow(0 0 6px #3fd8ff)">TITAN</text>
-  <text class="label" x="200" y="234" text-anchor="middle" fill="#6fa6bd" font-size="9" letter-spacing="4" font-family="Segoe UI,Arial">ONLINE</text>
-</svg>
-</button>
-<div id="status">Orb dabayein ya likhein</div>
-<label class="wake"><input type="checkbox" id="wake"> "Titan" bol kar jagayein (hands-free)</label>
-<div id="log"></div>
-<form id="f"><input id="txt" placeholder="Command likhein..." autocomplete="off"><button>SEND</button></form>
+  <!-- LEFT -->
+  <aside class="left">
+    <div class="logo"><svg viewBox="0 0 60 40"><path d="M4 4h52l-6 8H36v24h-12V12H10z" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+      <div><b>TITAN</b><small>AI ASSISTANT</small></div></div>
+    <nav>
+      <a data-go="home" class="on">🏠 Home</a>
+      <a data-go="tasks">☑️ Tasks</a>
+      <a data-go="notes">📝 Notes</a>
+      <a data-cmd="Aaj aur kal ki meetings batao">📅 Calendar</a>
+      <a data-cmd="Meri ahem unread emails batao">✉️ Email</a>
+      <a data-go="conn">🧠 Memory</a>
+      <a data-go="settings">⚙️ Settings</a>
+    </nav>
+    <section class="panel" id="notes">
+      <h3>My Notes <button class="plus" id="addNote">+</button></h3>
+      <ul id="noteList" class="list"></ul>
+    </section>
+  </aside>
+
+  <!-- CENTER -->
+  <main class="center">
+    <div class="top">
+      <div class="hello">
+        <label class="avatar" title="Photo badlein"><img id="avatarImg" alt=""><span id="avatarTxt">T</span><input type="file" id="avatarIn" accept="image/*" hidden></label>
+        <div><div class="salam">Assalamu Alaikum</div><h1 id="greet">Subah Bakhair</h1><div class="sub">Ready to make today productive? 🚀</div></div>
+      </div>
+      <div class="panel clock"><div><div id="time">--:--</div><div id="date" class="mut"></div></div>
+        <div class="wx"><span id="wxIcon">⛅</span><div><div id="city" class="mut">--</div><b id="temp">--°C</b><div id="wxTxt" class="mut"></div></div></div></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat c1" data-cmd="Aaj ki meetings batao"><i>📅</i><div><span>Aaj ki Meetings</span><b id="sMeet">--</b><small id="sMeetNext"></small></div></div>
+      <div class="stat c2" data-go="tasks"><i>✅</i><div><span>Pending Kaam</span><b id="sTask">--</b></div></div>
+      <div class="stat c3" data-cmd="Meri unread emails batao"><i>✉️</i><div><span>Unread Emails</span><b id="sMail">--</b></div></div>
+      <div class="stat c4"><i>🔔</i><div><span>Agla Reminder</span><b id="sRem">--</b><small id="sRemTxt"></small></div></div>
+    </div>
+
+    <div class="hud">
+      <canvas id="wave"></canvas>
+      <button id="orb" aria-label="Talk to Titan">
+        <svg viewBox="0 0 400 400" fill="none">
+          <circle cx="200" cy="200" r="190" fill="url(#g)"/>
+          <defs><radialGradient id="g"><stop offset="0" stop-color="var(--cy)" stop-opacity=".22"/><stop offset="1" stop-color="var(--cy)" stop-opacity="0"/></radialGradient></defs>
+          <g class="r s1"><circle cx="200" cy="200" r="185" stroke="var(--cy)" stroke-opacity=".5"/><circle cx="200" cy="200" r="176" stroke="var(--cy)" stroke-width="10" stroke-dasharray="1.5 7.7" stroke-opacity=".6"/></g>
+          <g class="r s2"><circle cx="200" cy="200" r="158" stroke="var(--cy)" stroke-width="3" stroke-dasharray="180 40 60 40 120 60"/><circle class="amb" cx="200" cy="200" r="150" stroke="var(--amb)" stroke-width="4" stroke-dasharray="70 870" stroke-linecap="round"/></g>
+          <g class="r s3"><circle cx="200" cy="200" r="130" stroke="var(--cy2)" stroke-width="22" stroke-dasharray="14 3" stroke-opacity=".75"/><circle cx="200" cy="200" r="130" stroke="var(--bg)" stroke-width="24" stroke-dasharray="0 260 560 0"/></g>
+          <g class="r s4"><circle cx="200" cy="200" r="104" stroke="var(--cy)" stroke-width="1.5" stroke-dasharray="4 6"/><circle cx="200" cy="96" r="4" fill="var(--amb)"/><circle cx="304" cy="200" r="3" fill="var(--cy)"/></g>
+          <circle cx="200" cy="200" r="88" stroke="var(--cy)" stroke-width="2" fill="var(--bg)" fill-opacity=".9"/>
+          <path d="M160 160h80l-9 12h-21v44h-20v-44h-21z" fill="none" stroke="var(--cy)" stroke-width="3"/>
+          <text x="200" y="245" text-anchor="middle" fill="var(--text)" font-size="24" letter-spacing="6" font-weight="700" font-family="Segoe UI,Arial">TITAN</text>
+          <text class="label" x="200" y="264" text-anchor="middle" fill="var(--mut)" font-size="8" letter-spacing="3" font-family="Segoe UI,Arial">ONLINE</text>
+        </svg>
+      </button>
+    </div>
+    <div id="status">Mic dabayein ya likhein</div>
+
+    <div class="quick">
+      <button data-cmd="Aaj ka schedule batao">📅<span>Aaj ka Schedule</span></button>
+      <button data-cmd="Meri pending tasks batao">✅<span>Mere Kaam</span></button>
+      <button data-cmd="Meri nayi emails batao">✉️<span>Nayi Emails</span></button>
+      <button id="qNote">📝<span>Note Likho</span></button>
+      <button data-fill="Reminder lagao: ">⏰<span>Reminder Lagao</span></button>
+    </div>
+
+    <div class="chatrow">
+      <div class="panel chat" id="log"></div>
+      <button class="small" id="histBtn">🕘 History</button>
+    </div>
+
+    <form id="f" class="bar">
+      <span class="eq">𝄞</span>
+      <input id="txt" placeholder="Type a message or ask anything..." autocomplete="off">
+      <button type="button" id="mic" aria-label="Mic">🎙️</button>
+      <button id="send" aria-label="Send">➤</button>
+    </form>
+    <label class="wake"><input type="checkbox" id="wake"> "Titan" bol kar jagayein (hands-free)</label>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="right">
+    <section class="panel" id="tasks">
+      <h3>My Tasks <small id="taskCount"></small> <button class="plus" id="addTask">+</button></h3>
+      <ul id="taskList" class="list"></ul>
+    </section>
+    <section class="panel">
+      <h3>Reminders <button class="plus" data-fill="Reminder lagao: ">+</button></h3>
+      <ul id="remList" class="list"></ul>
+    </section>
+    <section class="panel" id="conn">
+      <h3>Connections</h3>
+      <ul class="list conn">
+        <li>Google <span id="cGoogle"></span></li>
+        <li>WhatsApp <span id="cWa"></span></li>
+        <li>Memory <span id="cMem"></span></li>
+        <li>AI Brain <span id="cBrain"></span></li>
+      </ul>
+      <button class="small" id="gbtn" style="display:none">Connect Google</button>
+    </section>
+    <section class="panel" id="settings">
+      <h3>Theme</h3>
+      <div class="themes"><button data-t="blue"></button><button data-t="gold"></button><button data-t="red"></button><button data-t="green"></button></div>
+      <h3 style="margin-top:14px">Settings</h3>
+      <div class="set">
+        <label>Naam <input id="nameIn" placeholder="Aap ka naam"></label>
+        <label>Shehar <input id="cityIn" placeholder="Lahore"></label>
+        <label>Awaz ki zuban <select id="lang"><option value="ur-PK">Urdu</option><option value="en-US">English</option><option value="hi-IN">Hindi/Roman</option></select></label>
+        <button class="small" id="clear">New chat</button>
+      </div>
+    </section>
+  </aside>
+</div>
 <script src="app.js"></script>
 </body>
 </html>

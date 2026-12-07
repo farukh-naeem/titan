@@ -4,7 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
 import { geminiChat, geminiReady } from "./gemini.js";
-import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback } from "./google.js";
+import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -162,6 +162,18 @@ app.get("/api/due", (req, res) => {
   due.forEach(r => r.fired = true); save(db);
   res.json({ due });
 });
+
+// ---------- dashboard ----------
+app.get("/api/dashboard", async (req, res) => {
+  const { notes, tasks, reminders, history } = load();
+  let google = null; try { google = await googleSummary(); } catch {}
+  res.json({ notes: notes.slice(-8).reverse(), tasks, reminders: reminders.filter(r => !r.fired).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
+    history: history.slice(-20), google,
+    status: { google: googleReady(), whatsapp: waReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: API_KEY ? "claude" : geminiReady() ? "gemini" : "none" } });
+});
+app.post("/api/tasks", (req, res) => { const db = load(); const t = { id: id(), title: String(req.body.title || "").slice(0, 200), due: "", priority: "medium", done: false, created: now() }; if (!t.title) return res.status(400).json({ error: "title" }); db.tasks.push(t); save(db); res.json(t); });
+app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (t) t.done = !t.done; save(db); res.json({ ok: !!t }); });
+app.post("/api/notes", (req, res) => { const db = load(); const n = { id: id(), text: String(req.body.text || "").slice(0, 2000), tag: "", created: now() }; if (!n.text) return res.status(400).json({ error: "text" }); db.notes.push(n); save(db); res.json(n); });
 
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
 

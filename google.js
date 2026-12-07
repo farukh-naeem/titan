@@ -136,3 +136,21 @@ export async function runGoogleTool(name, i) {
   }
   return { error: "unknown tool" };
 }
+
+// Small summary for the dashboard: today's meetings and unread count
+export async function googleSummary() {
+  if (!googleReady()) return null;
+  const out = { meetings: [], unread: null };
+  try {
+    const now = new Date();
+    const end = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(now) + "T23:59:59+05:00");
+    const p = new URLSearchParams({ timeMin: now.toISOString(), timeMax: end.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "10" });
+    const d = await g("https://www.googleapis.com/calendar/v3/calendars/primary/events?" + p);
+    out.meetings = (d.items || []).map(e => ({ title: e.summary || "(no title)", start: e.start?.dateTime || e.start?.date }));
+  } catch (e) { out.calendarError = e.message; }
+  try {
+    const d = await g(`${GM}/messages?` + new URLSearchParams({ q: "is:unread in:inbox", maxResults: "100" }));
+    out.unread = (d.messages || []).length; out.unreadMore = !!d.nextPageToken;
+  } catch (e) { out.gmailError = e.message; }
+  return out;
+}
