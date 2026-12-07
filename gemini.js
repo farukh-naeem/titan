@@ -13,31 +13,42 @@ function toDecl(t) {
 }
 
 // If the chosen model is gone, pick an available "flash" model automatically
-async function pickModel() {
+async function pickModel(skip = new Set()) {
   const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": KEY } });
   const j = await r.json();
   const ok = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => m.name.replace("models/", ""));
   const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [])[1] || 0);
-  const clean = ok.filter(n => /flash/.test(n) && !/image|tts|live|audio|exp|embedding/.test(n) && n !== model)
+  const clean = ok.filter(n => /flash/.test(n) && !/image|tts|live|audio|exp|embedding/.test(n) && n !== model && !skip.has(n))
                   .sort((a, b) => ver(b) - ver(a) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0));
-  const best = clean[0] || ok.find(n => n !== model);
+  const best = clean[0] || ok.find(n => n !== model && !skip.has(n));
   if (!best) throw new Error("Koi Gemini model nahi mila: " + (j.error?.message || ""));
   console.log("Gemini model:", best); return best;
 }
 
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const busyErr = (st, m) => st === 503 || st === 500 || /high demand|overloaded|unavailable|try again/i.test(m);
+
 async function call(contents, system, tools) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const tried = new Set();
+  for (let attempt = 0; attempt < 5; attempt++) {
     const r = await fetch(`${BASE}/models/${model}:generateContent`, {
       method: "POST", headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents,
         tools: [{ functionDeclarations: tools.filter(t => t.input_schema).map(toDecl) }] })
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (r.ok) return j;
-    if (attempt === 0 && (r.status === 404 || /no longer available|not found|not supported|deprecated/i.test(j.error?.message || ""))) { model = await pickModel(); continue; }
+    const msg = j.error?.message || "";
+    if (r.status === 404 || /no longer available|not found|not supported|deprecated/i.test(msg)) { tried.add(model); model = await pickModel(tried); continue; }
+    if (busyErr(r.status, msg)) {
+      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }   // same model, wait and retry
+      tried.add(model); try { model = await pickModel(tried); continue; } catch {} // then try another model
+      throw new Error("Google ka AI is waqt busy hai, 1 minute baad dobara poochein.");
+    }
     if (r.status === 429) throw new Error("Gemini ki free hadd poori ho gayi, thori der baad koshish karein.");
-    throw new Error(j.error?.message || "Gemini error");
+    throw new Error(msg || "Gemini error");
   }
+  throw new Error("Google ka AI is waqt busy hai, 1 minute baad dobara poochein.");
 }
 
 // history: [{role:"user"|"assistant", content:string}] -> reply text
