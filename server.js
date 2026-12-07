@@ -2,6 +2,7 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.ANTHROPIC_API_KEY;
@@ -38,10 +39,14 @@ const tools = [
     input_schema: { type: "object", properties: { text: { type: "string" }, at: { type: "string" } }, required: ["text", "at"] } },
   { name: "list_reminders", description: "List upcoming reminders.",
     input_schema: { type: "object", properties: {} } },
-  { type: "web_search_20250305", name: "web_search", max_uses: 3 }
+  { type: "web_search_20250305", name: "web_search", max_uses: 3 },
+  ...googleTools
 ];
 
-function runTool(name, input) {
+async function runTool(name, input) {
+  if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
+    try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
+  }
   const db = load();
   let out;
   switch (name) {
@@ -68,6 +73,7 @@ const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur se
 - User jis zuban mein bole (Roman Urdu / Urdu / English) usi mein jawab do.
 - Notes, tasks aur reminders ke liye tools use karo. Koi zaroori baat ho to save_note se yaad rakho.
 - Kisi cheez ka pata na ho to guess mat karo: notes check karo ya web_search karo, warna saaf bata do.
+- Gmail aur Google Calendar ke tools hain. Email bhejne ya event delete karne se pehle hamesha poori detail bol kar user se haan lo. Shak ho to sirf draft banao.
 - Abhi ka waqt: ${new Date().toISOString()} (user ka timezone Pakistan, UTC+5, jab tak woh kuch aur na kahe).`;
 
 async function claude(messages) {
@@ -95,7 +101,9 @@ async function chat(userText) {
       save(d);
       return reply;
     }
-    messages.push({ role: "user", content: uses.map(u => ({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(runTool(u.name, u.input)) })) });
+    const results = [];
+    for (const u of uses) results.push({ type: "tool_result", tool_use_id: u.id, content: JSON.stringify(await runTool(u.name, u.input)) });
+    messages.push({ role: "user", content: results });
   }
   return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
 }
@@ -127,6 +135,23 @@ app.get("/api/due", (req, res) => {
 });
 
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
+
+// ---------- Google connect (password via ?p=) ----------
+app.get("/auth/google", (req, res) => {
+  if (PASSWORD && req.query.p !== PASSWORD) return res.status(401).send("Ghalat password");
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.BASE_URL) return res.status(500).send("GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET / BASE_URL set nahi hain");
+  res.redirect(authUrl());
+});
+app.get("/auth/google/callback", async (req, res) => {
+  try {
+    const rt = await handleCallback(req.query.code, req.query.state);
+    res.send(`<body style="font-family:sans-serif;background:#0b0f1a;color:#eee;padding:24px"><h2>Google connect ho gaya</h2>
+<p>Isay hamesha ke liye save karne ke liye: Render &rarr; titan &rarr; Environment mein naya variable banayein:</p>
+<p><b>GOOGLE_REFRESH_TOKEN</b></p><textarea style="width:100%;height:90px">${rt}</textarea>
+<p>Ye token kisi ko na dikhayein. Save karne ke baad <a style="color:#f5b942" href="/">Titan par wapas jayein</a>.</p></body>`);
+  } catch (e) { res.status(400).send("Error: " + e.message); }
+});
+app.get("/api/status", (req, res) => res.json({ google: googleReady() }));
 
 app.get("/health", (req, res) => res.send("ok"));
 app.listen(PORT, () => console.log(`Titan running on :${PORT}`));

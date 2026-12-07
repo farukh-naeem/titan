@@ -75,3 +75,9 @@ if ("Notification" in window && Notification.permission === "default") Notificat
 setInterval(async () => {
   try { const { due } = await api("/api/due"); for (const r of due) { add("Reminder: " + r.text, "ai"); speak("Reminder: " + r.text); if (Notification.permission === "granted") new Notification("Titan", { body: r.text }); } } catch {}
 }, 30000);
+
+// Google connect button
+api("/api/status").then(s => {
+  const b = $("#gbtn");
+  if (!s.google) { b.style.display = ""; b.onclick = () => location.href = "/auth/google?p=" + encodeURIComponent(pass); }
+}).catch(() => {});

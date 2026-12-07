@@ -10,5 +10,15 @@ services:
         sync: false
       - key: APP_PASSWORD
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: BASE_URL
+        sync: false
+      - key: TIMEZONE
+        value: Asia/Karachi
       - key: CLAUDE_MODEL
         value: claude-sonnet-5-5

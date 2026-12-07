@@ -23,3 +23,17 @@
 ## Zaroori baatein
 - Render free plan 15 minute khali rehne par so jata hai, pehli baat par ~30 second lagte hain.
 - Free plan par notes server restart par mit sakte hain. Hamesha ke liye: Render ka paid disk lagayein aur DATA_DIR=/var/data set karein.
+
+## Gmail + Google Calendar jorna
+1. https://console.cloud.google.com par naya project banayein ("titan").
+2. APIs & Services -> Library: **Gmail API** aur **Google Calendar API** dono Enable karein.
+3. OAuth consent screen (Google Auth Platform): User type **External**, app name "Titan", apna email. Audience mein apna Gmail **Test user** add karein. Phir **Publish app** (In production) karein, warna login har 7 din baad expire hoga.
+4. Credentials -> Create credentials -> **OAuth client ID** -> Web application.
+   Authorized redirect URI: `https://AAP-KA-RENDER-LINK/auth/google/callback`
+5. Render -> titan -> Environment mein daalein:
+   - GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (step 4 se)
+   - BASE_URL = `https://AAP-KA-RENDER-LINK` (aakhir mein / nahi)
+6. Titan kholein -> **Connect Google** -> apna account chunein. "Google hasn't verified this app" aaye to Advanced -> Go to Titan.
+7. Jo GOOGLE_REFRESH_TOKEN dikhe, usay Render Environment mein save karein (warna restart par connection chala jayega).
+
+Titan email bhejne aur event delete karne se pehle hamesha aap se haan poochega.
