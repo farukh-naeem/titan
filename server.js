@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
+import { geminiChat, geminiReady } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
@@ -110,6 +111,13 @@ async function claude(messages) {
 
 async function chat(userText, channel = "app") {
   const db = load();
+  if (!API_KEY && geminiReady()) {
+    const reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool);
+    const d = load();
+    d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
+    save(d);
+    return reply;
+  }
   const messages = [...db.history.slice(-20), { role: "user", content: userText }];
   for (let i = 0; i < 8; i++) {
     const res = await claude(messages);
@@ -140,7 +148,7 @@ app.use("/api", (req, res, next) => {
 });
 
 app.post("/api/chat", async (req, res) => {
-  if (!API_KEY) return res.status(500).json({ error: "ANTHROPIC_API_KEY set nahi hai" });
+  if (!API_KEY && !geminiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
   try { res.json({ reply: await chat(String(req.body.text || "").slice(0, 4000)) }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });

@@ -11,11 +11,12 @@
 - Password se protected
 
 ## Cloud par lagana (Render, free)
-1. https://console.anthropic.com se API key banayein (thora credit dalna hoga)
+1. https://aistudio.google.com se **Gemini API key** banayein (free). Render mein naam: GEMINI_API_KEY
+   (Chahein to Gemini ki jagah ANTHROPIC_API_KEY bhi daal sakte hain, wo paid hai.)
 2. https://render.com par GitHub se login karein
 3. New -> Blueprint -> ye repo chunein (render.yaml khud setup kar dega)
 4. Ye 2 cheezein bharein:
-   - ANTHROPIC_API_KEY = aap ki key
+   - GEMINI_API_KEY = aap ki Gemini key
    - APP_PASSWORD = koi mazboot password
 5. Deploy. Jo link mile (jaise https://titan-xxxx.onrender.com) woh phone par Chrome mein kholein
 6. Chrome menu -> "Add to Home screen" -> ab ye app ki tarah chalega
