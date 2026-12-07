@@ -18,6 +18,16 @@ services:
         sync: false
       - key: BASE_URL
         sync: false
+      - key: WA_TOKEN
+        sync: false
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_VERIFY_TOKEN
+        sync: false
+      - key: WA_APP_SECRET
+        sync: false
+      - key: WA_OWNER_NUMBER
+        sync: false
       - key: TIMEZONE
         value: Asia/Karachi
       - key: CLAUDE_MODEL

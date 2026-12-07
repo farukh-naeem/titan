@@ -2,6 +2,7 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
@@ -40,10 +41,12 @@ const tools = [
   { name: "list_reminders", description: "List upcoming reminders.",
     input_schema: { type: "object", properties: {} } },
   { type: "web_search_20250305", name: "web_search", max_uses: 3 },
-  ...googleTools
+  ...googleTools,
+  ...waTools
 ];
 
 async function runTool(name, input) {
+  if (name === "whatsapp_send") { try { return await runWaTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
   }
@@ -74,6 +77,7 @@ const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur se
 - Notes, tasks aur reminders ke liye tools use karo. Koi zaroori baat ho to save_note se yaad rakho.
 - Kisi cheez ka pata na ho to guess mat karo: notes check karo ya web_search karo, warna saaf bata do.
 - Gmail aur Google Calendar ke tools hain. Email bhejne ya event delete karne se pehle hamesha poori detail bol kar user se haan lo. Shak ho to sirf draft banao.
+- User WhatsApp par bhi baat karta hai. WhatsApp par jawab saada text mein do. whatsapp_send se kisi ko message bhejne se pehle number aur message bol kar haan lo.
 - Abhi ka waqt: ${new Date().toISOString()} (user ka timezone Pakistan, UTC+5, jab tak woh kuch aur na kahe).`;
 
 async function claude(messages) {
@@ -87,7 +91,7 @@ async function claude(messages) {
   return j;
 }
 
-async function chat(userText) {
+async function chat(userText, channel = "app") {
   const db = load();
   const messages = [...db.history.slice(-20), { role: "user", content: userText }];
   for (let i = 0; i < 8; i++) {
@@ -110,7 +114,7 @@ async function chat(userText) {
 
 // ---------- web server ----------
 const app = express();
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.static("public"));
 
 app.use("/api", (req, res, next) => {
@@ -151,7 +155,18 @@ app.get("/auth/google/callback", async (req, res) => {
 <p>Ye token kisi ko na dikhayein. Save karne ke baad <a style="color:#f5b942" href="/">Titan par wapas jayein</a>.</p></body>`);
   } catch (e) { res.status(400).send("Error: " + e.message); }
 });
-app.get("/api/status", (req, res) => res.json({ google: googleReady() }));
+app.get("/api/status", (req, res) => res.json({ google: googleReady(), whatsapp: waReady() }));
+mountWhatsApp(app, chat);
+
+// When WhatsApp is set up, the server itself sends due reminders there (works even if app is closed)
+setInterval(async () => {
+  if (!waReady()) return;
+  const db = load(); const t = Date.now();
+  const due = db.reminders.filter(r => !r.fired && Date.parse(r.at) <= t);
+  if (!due.length) return;
+  due.forEach(r => r.fired = true); save(db);
+  for (const r of due) { try { await waSend(process.env.WA_OWNER_NUMBER, "Reminder: " + r.text); } catch (e) { console.error("reminder send:", e.message); } }
+}, 30000);
 
 app.get("/health", (req, res) => res.send("ok"));
 app.listen(PORT, () => console.log(`Titan running on :${PORT}`));
