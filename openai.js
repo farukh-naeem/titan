@@ -31,3 +31,16 @@ export async function openaiChat(history, userText, system, tools, runTool) {
   }
   return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
 }
+
+// Live internet search via OpenAI Responses API (built-in web_search tool)
+export async function openaiSearch(query) {
+  const r = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST", headers: { Authorization: "Bearer " + KEY, "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.OPENAI_SEARCH_MODEL || "gpt-5.4-mini", tools: [{ type: "web_search" }], input: query })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `OpenAI search error ${r.status}`);
+  const text = (j.output || []).filter(o => o.type === "message").flatMap(o => o.content || [])
+    .filter(c => c.type === "output_text").map(c => c.text).join("\n").trim();
+  return text || "Internet par kuch nahi mila.";
+}

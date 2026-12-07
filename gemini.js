@@ -107,3 +107,14 @@ export async function geminiTts(text, voice = "Kore") {
     throw new Error(r.status === 429 ? "Awaz ki free hadd poori" : (j.error?.message || "TTS error"));
   }
 }
+
+// Live internet search via Gemini's Google Search grounding
+export async function geminiSearch(query) {
+  const r = await fetch(`${BASE}/models/${model}:generateContent`, {
+    method: "POST", headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: query }] }], tools: [{ google_search: {} }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `Gemini search error ${r.status}`);
+  return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim() || "Internet par kuch nahi mila.";
+}

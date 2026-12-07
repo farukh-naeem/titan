@@ -8,6 +8,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/gmail.compose",
   "https://www.googleapis.com/auth/gmail.send",
+  "https://www.googleapis.com/auth/gmail.modify",
   "https://www.googleapis.com/auth/calendar.events"
 ].join(" ");
 const TZ = process.env.TIMEZONE || "Asia/Karachi";
@@ -81,6 +82,8 @@ export const googleTools = [
     input_schema: { type: "object", properties: { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" } }, required: ["to", "subject", "body"] } },
   { name: "gmail_send", description: "Send an email. ONLY call after reading the exact to/subject/body back to the user and getting a clear yes in their latest message. Set confirmed=true only then.",
     input_schema: { type: "object", properties: { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" }, confirmed: { type: "boolean" } }, required: ["to", "subject", "body", "confirmed"] } },
+  { name: "gmail_trash", description: "Move emails to Trash (recoverable for 30 days). First search, tell the user how many and which emails, get a clear yes, then call with confirmed=true.",
+    input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } }, confirmed: { type: "boolean" } }, required: ["ids", "confirmed"] } },
   { name: "calendar_list", description: "List Google Calendar events between two ISO datetimes (defaults: now to +7 days).",
     input_schema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" }, query: { type: "string" } } } },
   { name: "calendar_create", description: "Create a calendar event. start/end are ISO datetimes with offset (e.g. 2026-12-08T10:00:00+05:00).",
@@ -112,6 +115,14 @@ export async function runGoogleTool(name, i) {
       if (!i.confirmed) return { error: "Pehle user se confirm karo." };
       const d = await g(`${GM}/messages/send`, { method: "POST", body: JSON.stringify({ raw: rawEmail(i) }) });
       return { sent: true, id: d.id };
+    }
+    case "gmail_trash": {
+      if (!i.confirmed) return { error: "Pehle user se confirm karo." };
+      const ids = (i.ids || []).slice(0, 50);
+      const res = await Promise.allSettled(ids.map(id => g(`${GM}/messages/${id}/trash`, { method: "POST" })));
+      const failed = res.filter(r => r.status === "rejected");
+      if (failed.length && /insufficient|scope|403/i.test(String(failed[0].reason?.message))) return { error: "Delete ki ijazat nahi. User ko bolo Settings mein Google dobara connect kare." };
+      return { trashed: res.length - failed.length, failed: failed.length };
     }
     case "calendar_list": {
       const p = new URLSearchParams({ timeMin: i.from || new Date().toISOString(), timeMax: i.to || new Date(Date.now() + 7 * 864e5).toISOString(),

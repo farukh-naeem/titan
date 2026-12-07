@@ -4,8 +4,8 @@ import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
 import { officeflowTools, runOfficeflowTool, officeflowReady, officeflowSummary } from "./officeflow.js";
-import { openaiChat, openaiReady } from "./openai.js";
-import { geminiChat, geminiReady, geminiTts } from "./gemini.js";
+import { openaiChat, openaiReady, openaiSearch } from "./openai.js";
+import { geminiChat, geminiReady, geminiTts, geminiSearch } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
@@ -66,6 +66,10 @@ const tools = [
   ...officeflowTools
 ];
 
+// For ChatGPT/Gemini brains (Claude has its own web_search)
+const internetTool = { name: "internet_search", description: "Search the live internet for any general knowledge, news, religion (hadith/Quran), prices, weather, facts. Returns a summary with sources.",
+  input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } };
+
 async function runTool(name, input) {
   const t0 = Date.now(); try { return await runToolInner(name, input); } finally { console.log(`tool ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`); }
 }
@@ -77,6 +81,10 @@ async function runToolInner(name, input) {
   }
   const db = load();
   let out;
+  if (name === "internet_search") {
+    try { return { result: openaiReady() ? await openaiSearch(input.query) : await geminiSearch(input.query) }; }
+    catch (e) { return { error: e.message }; }
+  }
   switch (name) {
     case "save_note": { const n = { id: id(), text: input.text, tag: input.tag || "", created: now() }; db.notes.push(n); out = { saved: n }; break; }
     case "search_notes": {
@@ -100,7 +108,9 @@ const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur se
 - Jawab chhote, saaf aur bolne layaq do (2-4 jumlay), kyun ke jawab awaz mein suna jayega. Markdown, tables, bullets ya emoji mat use karo.
 - User jis zuban mein bole (Roman Urdu / Urdu / English) usi mein jawab do.
 - Notes, tasks aur reminders ke liye tools use karo. Koi zaroori baat ho to save_note se yaad rakho.
-- Kisi cheez ka pata na ho to guess mat karo: notes check karo ya web_search karo, warna saaf bata do.
+- Notes sirf user ki apni likhi baatein hain. Aam maloomat, khabrein, mausam, deen (ahadith, quran), qeematein, ya koi bhi duniya ki baat ho to internet_search (ya web_search) use karo, notes mein mat dhoondo.
+- Kisi cheez ka pata na ho to guess mat karo: internet_search karo, warna saaf bata do.
+- Emails delete karne ke liye pehle gmail_search karo, user ko ginti aur kaun si emails bata kar haan lo, phir gmail_trash (Trash mein jati hain, 30 din tak wapas aa sakti hain).
 - Gmail aur Google Calendar ke tools hain. Email bhejne ya event delete karne se pehle hamesha poori detail bol kar user se haan lo. Shak ho to sirf draft banao.
 - User WhatsApp par bhi baat karta hai. WhatsApp par jawab saada text mein do. whatsapp_send se kisi ko message bhejne se pehle number aur message bol kar haan lo.
 - User ka apna office software OfficeFlow hai (attendance, tasks, meetings, approvals). Office/team/staff/attendance ke sawalon par officeflow_ tools use karo. Kuch banane ya badalne se pehle detail bol kar haan lo.
@@ -122,10 +132,10 @@ async function chat(userText, channel = "app") {
   if (!API_KEY && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady()) {
-      try { reply = await openaiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool); }
+      try { reply = await openaiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool); }
       catch (e) { if (!geminiReady()) throw e; console.error("OpenAI failed, using Gemini:", e.message); }
     }
-    if (reply === undefined) reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool);
+    if (reply === undefined) reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool);
     const d = load();
     d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
     save(d);
