@@ -5,7 +5,7 @@ let tok = localStorage.getItem("titan_tok") || sessionStorage.getItem("titan_tok
 localStorage.removeItem("titan_pass");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 // No \b: it doesn't work with Urdu/Hindi letters
-const WAKE = /(?:titan|taitan|tighten|titen|tyton|ٹائٹن|ٹائیٹن|ٹیٹن|ٹائٹان|تائتن|طائٹن|टाइटन|टायटन|टाइटैन)/i;
+const WAKE = /(?:tit[ae]n|taitan|tighten|tyton|titl[e]?|ٹائی?ٹ\S*|ٹیٹ\S*|طائی?ٹ\S*|تائی?ت\S*|टाइ?ट\S*|टायट\S*)/i;
 let busy = false, rec = null, wakeOn = false, speaking = false, histFull = false, chat = [];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const status = t => statusEl.textContent = t;
