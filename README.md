@@ -37,3 +37,19 @@
 7. Jo GOOGLE_REFRESH_TOKEN dikhe, usay Render Environment mein save karein (warna restart par connection chala jayega).
 
 Titan email bhejne aur event delete karne se pehle hamesha aap se haan poochega.
+
+## Yaadasht hamesha ke liye (Upstash, free)
+1. https://upstash.com par account banayein -> Create Database (Redis), region kisi qareeb wala.
+2. Database page par **REST API** section se copy karein:
+   - UPSTASH_REDIS_REST_URL
+   - UPSTASH_REDIS_REST_TOKEN
+3. Dono Render -> titan -> Environment mein daalein. Ab notes/tasks/reminders restart par nahi mitenge.
+
+## Titan ko jagaye rakhna (GitHub, free)
+GitHub repo -> Settings -> Secrets and variables -> Actions -> **Variables** tab -> New variable:
+`TITAN_URL` = `https://aap-ka-render-link`
+Ab GitHub har ~10 minute Titan ko jagata rahega, taake reminders aur briefing waqt par jayen.
+
+## Subah ki briefing (WhatsApp)
+Har roz BRIEFING_TIME (default 08:00, Pakistan time) par WhatsApp par aaj ki meetings, ahem emails aur tasks aayenge.
+Waqt badalna ho to Render mein BRIEFING_TIME badlein (jaise 07:30). Band karna ho to `off` likhein.

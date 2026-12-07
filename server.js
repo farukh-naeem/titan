@@ -12,13 +12,30 @@ const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
 const DATA_DIR = process.env.DATA_DIR || "./data";
 const DB_FILE = path.join(DATA_DIR, "titan.json");
 
-// ---------- simple JSON storage ----------
+// ---------- storage: memory + local file + optional Upstash Redis (permanent) ----------
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || "").replace(/\/$/, "");
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || "";
+const EMPTY = () => ({ notes: [], tasks: [], reminders: [], history: [], meta: {} });
 fs.mkdirSync(DATA_DIR, { recursive: true });
-function load() {
-  try { return JSON.parse(fs.readFileSync(DB_FILE, "utf8")); }
-  catch { return { notes: [], tasks: [], reminders: [], history: [] }; }
+let mem = EMPTY();
+async function redis(cmd) {
+  const r = await fetch(REDIS_URL, { method: "POST", headers: { Authorization: "Bearer " + REDIS_TOKEN }, body: JSON.stringify(cmd) });
+  const j = await r.json(); if (!r.ok || j.error) throw new Error(j.error || "redis error"); return j.result;
 }
-function save(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+async function initStorage() {
+  try { mem = { ...EMPTY(), ...JSON.parse(fs.readFileSync(DB_FILE, "utf8")) }; } catch {}
+  if (REDIS_URL) {
+    try { const v = await redis(["GET", "titan:db"]); if (v) mem = { ...EMPTY(), ...JSON.parse(v) }; console.log("Storage: Upstash Redis (permanent)"); }
+    catch (e) { console.error("Redis load failed, using local file:", e.message); }
+  } else console.log("Storage: local file only (Render free par restart se mit sakta hai)");
+}
+let pending = null;
+function load() { return JSON.parse(JSON.stringify(mem)); }
+function save(db) {
+  mem = db;
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  if (REDIS_URL && !pending) pending = setTimeout(() => { pending = null; redis(["SET", "titan:db", JSON.stringify(mem)]).catch(e => console.error("Redis save failed:", e.message)); }, 500);
+}
 const id = () => crypto.randomBytes(3).toString("hex");
 const now = () => new Date().toISOString();
 
@@ -169,4 +186,29 @@ setInterval(async () => {
 }, 30000);
 
 app.get("/health", (req, res) => res.send("ok"));
-app.listen(PORT, () => console.log(`Titan running on :${PORT}`));
+// ---------- daily morning briefing on WhatsApp ----------
+const BRIEF_AT = process.env.BRIEFING_TIME || "08:00"; // Pakistan time, HH:MM; "off" to disable
+const TZ = process.env.TIMEZONE || "Asia/Karachi";
+function localParts() {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
+  const p = Object.fromEntries(f.formatToParts(new Date()).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === "24" ? "00" : p.hour}:${p.minute}` };
+}
+async function sendBriefing() {
+  const text = await chat("Subah ki briefing banao: aaj ki Google Calendar meetings, pichle 24 ghante ki zaroori unread emails (sirf ahem wali), meri pending tasks aur aaj ke reminders. Chhota rakho, WhatsApp ke liye. Jo cheez connected na ho usay skip karo.", "briefing");
+  await waSend(process.env.WA_OWNER_NUMBER, text);
+}
+setInterval(async () => {
+  if (!waReady() || BRIEF_AT === "off") return;
+  const { date, time } = localParts();
+  const db = load();
+  if (time >= BRIEF_AT && db.meta.lastBriefing !== date) {
+    db.meta.lastBriefing = date; save(db);
+    try { await sendBriefing(); } catch (e) { console.error("briefing:", e.message); }
+  }
+}, 60000);
+app.post("/api/briefing", async (req, res) => {
+  try { await sendBriefing(); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+initStorage().then(() => app.listen(PORT, () => console.log(`Titan running on :${PORT}`)));

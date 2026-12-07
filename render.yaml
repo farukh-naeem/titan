@@ -28,6 +28,12 @@ services:
         sync: false
       - key: WA_OWNER_NUMBER
         sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: BRIEFING_TIME
+        value: "08:00"
       - key: TIMEZONE
         value: Asia/Karachi
       - key: CLAUDE_MODEL
