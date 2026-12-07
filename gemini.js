@@ -57,3 +57,42 @@ export async function geminiChat(history, userText, system, tools, runTool) {
   }
   return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
 }
+
+// ---------- Gemini text-to-speech (natural voice) ----------
+let ttsModel = process.env.GEMINI_TTS_MODEL || "";
+async function pickTts() {
+  const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": KEY } });
+  const j = await r.json();
+  const names = (j.models || []).map(m => m.name.replace("models/", "")).filter(n => /tts/.test(n));
+  const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [])[1] || 0);
+  names.sort((a, b) => (/flash/.test(b) - /flash/.test(a)) || ver(b) - ver(a));
+  if (!names.length) throw new Error("Koi Gemini TTS model nahi mila");
+  console.log("Gemini TTS model:", names[0]); return names[0];
+}
+function wav(pcm, rate = 24000) {
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0); h.writeUInt32LE(36 + pcm.length, 4); h.write("WAVE", 8); h.write("fmt ", 12);
+  h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24);
+  h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+}
+export async function geminiTts(text, voice = "Kore") {
+  if (!KEY) throw new Error("GEMINI_API_KEY nahi hai");
+  if (!ttsModel) ttsModel = await pickTts();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const r = await fetch(`${BASE}/models/${ttsModel}:generateContent`, {
+      method: "POST", headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: "Say this naturally and warmly: " + text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } })
+    });
+    const j = await r.json();
+    if (r.ok) {
+      const part = j.candidates?.[0]?.content?.parts?.find(p => p.inlineData?.data);
+      if (!part) throw new Error("Awaz nahi mili");
+      const rate = +((part.inlineData.mimeType || "").match(/rate=(\d+)/) || [])[1] || 24000;
+      return wav(Buffer.from(part.inlineData.data, "base64"), rate);
+    }
+    if (attempt === 0 && (r.status === 404 || /no longer available|not found|not supported/i.test(j.error?.message || ""))) { ttsModel = await pickTts(); continue; }
+    throw new Error(r.status === 429 ? "Awaz ki free hadd poori" : (j.error?.message || "TTS error"));
+  }
+}

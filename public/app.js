@@ -88,14 +88,52 @@ function add(text, who) { chat.push({ who, text }); drawChat(); }
 drawChat();
 $("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Close" : "🕘 History"; drawChat(); };
 
-function speak(text) {
+// ---------- voice ----------
+const AI_VOICES = [["Charon", "AI Mard (gehri awaz)"], ["Puck", "AI Mard (josh wali)"], ["Kore", "AI Aurat (saaf)"], ["Aoede", "AI Aurat (narm)"]];
+let aiFailed = false, audioEl = null;
+function bestBrowserVoice(lang) {
+  const vs = speechSynthesis.getVoices(), code = lang.split("-")[0];
+  const score = v => (v.lang.startsWith(code) ? 10 : v.lang.startsWith("hi") || v.lang.startsWith("en") ? 3 : 0) + (/natural|neural|online/i.test(v.name) ? 4 : 0) + (/google/i.test(v.name) ? 2 : 0);
+  return vs.slice().sort((a, b) => score(b) - score(a))[0];
+}
+function fillVoices() {
+  const sel = $("#voice"), cur = S("voice") || "ai:Charon";
+  const bv = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  sel.innerHTML = `<optgroup label="AI awaz (Gemini, behtareen)">${AI_VOICES.map(([v, t]) => `<option value="ai:${v}">${t}</option>`).join("")}</optgroup>
+    <optgroup label="Browser awaz"><option value="auto">Auto (sab se achi)</option>${bv.map(v => `<option value="b:${esc(v.voiceURI)}">${esc(v.name)} (${v.lang})</option>`).join("")}</optgroup>`;
+  sel.value = cur; if (!sel.value) sel.value = "ai:Charon";
+}
+fillVoices(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
+$("#voice").onchange = e => { setS("voice", e.target.value); aiFailed = false; };
+$("#testVoice").onclick = () => speak("Assalamu Alaikum! Main Titan hoon, aap ka personal assistant.");
+
+function browserSpeak(text, uri) {
   return new Promise(res => {
     if (!window.speechSynthesis) return res();
     speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); const lang = $("#lang").value;
-    const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang.split("-")[0])); if (v) u.voice = v; u.lang = v ? v.lang : lang;
+    const v = (uri && speechSynthesis.getVoices().find(v => v.voiceURI === uri)) || bestBrowserVoice(lang);
+    if (v) { u.voice = v; u.lang = v.lang; } else u.lang = lang;
     speaking = true; u.onend = u.onerror = () => { speaking = false; res(); }; speechSynthesis.speak(u);
   });
 }
+async function aiSpeak(text, voice) {
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json", "x-titan-password": pass }, body: JSON.stringify({ text, voice }) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "TTS failed");
+  const url = URL.createObjectURL(await r.blob());
+  if (audioEl) audioEl.pause();
+  audioEl = new Audio(url); speaking = true;
+  await new Promise(res => { audioEl.onended = audioEl.onerror = res; audioEl.play().catch(res); });
+  speaking = false; URL.revokeObjectURL(url);
+}
+async function speak(text) {
+  const mode = S("voice") || "ai:Charon";
+  if (mode.startsWith("ai:") && !aiFailed) {
+    try { return await aiSpeak(text, mode.slice(3)); }
+    catch (e) { aiFailed = true; speaking = false; status("AI awaz nahi chali (" + e.message + "), browser awaz use ho rahi hai"); }
+  }
+  return browserSpeak(text, mode.startsWith("b:") ? mode.slice(2) : "");
+}
+function stopSpeaking() { if (audioEl) audioEl.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); speaking = false; }
 function setOrb(c) { orb.className = c; $("#mic").classList.toggle("on", c === "listening"); const l = $("#orb .label"); l.textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }
 
 async function ask(text) {
@@ -110,7 +148,7 @@ function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} 
 function listenOnce() {
   if (!SR) return alert("Is browser mein voice nahi chalti. Chrome use karein.");
   if (orb.className === "listening") { stopRec(); setOrb(""); return; }
-  stopRec(); speechSynthesis.cancel();
+  stopRec(); stopSpeaking();
   rec = new SR(); rec.lang = $("#lang").value; rec.interimResults = true; let final = "";
   setOrb("listening"); status("Boliye...");
   rec.onresult = e => { final = [...e.results].map(r => r[0].transcript).join(" "); status(final); };

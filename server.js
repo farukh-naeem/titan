@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
-import { geminiChat, geminiReady } from "./gemini.js";
+import { geminiChat, geminiReady, geminiTts } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
@@ -161,6 +161,14 @@ app.get("/api/due", (req, res) => {
   const due = db.reminders.filter(r => !r.fired && Date.parse(r.at) <= t);
   due.forEach(r => r.fired = true); save(db);
   res.json({ due });
+});
+
+// ---------- natural voice ----------
+app.post("/api/tts", async (req, res) => {
+  try {
+    const audio = await geminiTts(String(req.body.text || "").slice(0, 1500), String(req.body.voice || "Kore").replace(/[^A-Za-z]/g, ""));
+    res.set("content-type", "audio/wav").send(audio);
+  } catch (e) { res.status(503).json({ error: e.message }); }
 });
 
 // ---------- dashboard ----------
