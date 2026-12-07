@@ -1,6 +1,6 @@
 // Google Gemini (free tier) as Titan's brain, with function calling
 const KEY = process.env.GEMINI_API_KEY;
-let model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+let model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 
 export const geminiReady = () => !!KEY;
@@ -17,7 +17,10 @@ async function pickModel() {
   const r = await fetch(`${BASE}/models?pageSize=200`, { headers: { "x-goog-api-key": KEY } });
   const j = await r.json();
   const ok = (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent")).map(m => m.name.replace("models/", ""));
-  const best = ok.find(n => /^gemini-[\d.]+-flash$/.test(n)) || ok.find(n => n.includes("flash") && !/image|tts|live|audio|preview|exp/.test(n)) || ok[0];
+  const ver = n => parseFloat((n.match(/gemini-([\d.]+)/) || [])[1] || 0);
+  const clean = ok.filter(n => /flash/.test(n) && !/image|tts|live|audio|exp|embedding/.test(n) && n !== model)
+                  .sort((a, b) => ver(b) - ver(a) || (/preview/.test(a) ? 1 : 0) - (/preview/.test(b) ? 1 : 0));
+  const best = clean[0] || ok.find(n => n !== model);
   if (!best) throw new Error("Koi Gemini model nahi mila: " + (j.error?.message || ""));
   console.log("Gemini model:", best); return best;
 }
@@ -31,7 +34,7 @@ async function call(contents, system, tools) {
     });
     const j = await r.json();
     if (r.ok) return j;
-    if (r.status === 404 && attempt === 0) { model = await pickModel(); continue; }
+    if (attempt === 0 && (r.status === 404 || /no longer available|not found|not supported|deprecated/i.test(j.error?.message || ""))) { model = await pickModel(); continue; }
     if (r.status === 429) throw new Error("Gemini ki free hadd poori ho gayi, thori der baad koshish karein.");
     throw new Error(j.error?.message || "Gemini error");
   }
