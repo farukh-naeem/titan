@@ -4,6 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
 import { officeflowTools, runOfficeflowTool, officeflowReady, officeflowSummary } from "./officeflow.js";
+import { openaiChat, openaiReady } from "./openai.js";
 import { geminiChat, geminiReady, geminiTts } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
@@ -118,8 +119,13 @@ async function claude(messages) {
 
 async function chat(userText, channel = "app") {
   const db = load();
-  if (!API_KEY && geminiReady()) {
-    const reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool);
+  if (!API_KEY && (openaiReady() || geminiReady())) {
+    let reply;
+    if (openaiReady()) {
+      try { reply = await openaiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool); }
+      catch (e) { if (!geminiReady()) throw e; console.error("OpenAI failed, using Gemini:", e.message); }
+    }
+    if (reply === undefined) reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), tools, runTool);
     const d = load();
     d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
     save(d);
@@ -189,7 +195,7 @@ app.use("/api", (req, res, next) => {
 });
 
 app.post("/api/chat", async (req, res) => {
-  if (!API_KEY && !geminiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
+  if (!API_KEY && !geminiReady() && !openaiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
   const t0 = Date.now();
   try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1) }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
@@ -220,7 +226,7 @@ app.get("/api/dashboard", async (req, res) => {
   const officeflow = await officeflowSummary();
   res.json({ notes: notes.slice(-8).reverse(), tasks, reminders: reminders.filter(r => !r.fired).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)),
     history: history.slice(-20), google, officeflow,
-    status: { google: googleReady(), whatsapp: waReady(), officeflow: officeflowReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: API_KEY ? "claude" : geminiReady() ? "gemini" : "none" } });
+    status: { google: googleReady(), whatsapp: waReady(), officeflow: officeflowReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: API_KEY ? "claude" : openaiReady() ? "chatgpt" : geminiReady() ? "gemini" : "none" } });
 });
 app.post("/api/tasks", (req, res) => { const db = load(); const t = { id: id(), title: String(req.body.title || "").slice(0, 200), due: "", priority: "medium", done: false, created: now() }; if (!t.title) return res.status(400).json({ error: "title" }); db.tasks.push(t); save(db); res.json(t); });
 app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (t) t.done = !t.done; save(db); res.json({ ok: !!t }); });

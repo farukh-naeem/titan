@@ -1,0 +1,33 @@
+// OpenAI (ChatGPT API) as Titan's brain, with function calling. Gemini stays as backup.
+const KEY = process.env.OPENAI_API_KEY;
+const MODEL = process.env.OPENAI_MODEL || "gpt-5.4-nano";
+export const openaiReady = () => !!KEY;
+
+const toTool = t => ({ type: "function", function: { name: t.name, description: t.description,
+  parameters: Object.keys(t.input_schema?.properties || {}).length ? t.input_schema : { type: "object", properties: {} } } });
+
+export async function openaiChat(history, userText, system, tools, runTool) {
+  const messages = [{ role: "system", content: system },
+    ...history.map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content) })),
+    { role: "user", content: userText }];
+  const fns = tools.filter(t => t.input_schema).map(toTool);
+  for (let i = 0; i < 8; i++) {
+    const r = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST", headers: { Authorization: "Bearer " + KEY, "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL, messages, tools: fns })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j.error?.message || `OpenAI error ${r.status}`;
+      const e = new Error(r.status === 429 ? "OpenAI ki hadd ya credit khatam: " + msg : msg); e.status = r.status; throw e;
+    }
+    const m = j.choices?.[0]?.message; if (!m) throw new Error("OpenAI se jawab nahi aaya");
+    messages.push(m);
+    if (!m.tool_calls?.length) return (m.content || "").trim();
+    for (const c of m.tool_calls) {
+      let args = {}; try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      messages.push({ role: "tool", tool_call_id: c.id, content: JSON.stringify(await runTool(c.function.name, args)) });
+    }
+  }
+  return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
+}
