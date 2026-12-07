@@ -115,3 +115,52 @@ nav a:hover, nav a.on { background:linear-gradient(90deg, color-mix(in srgb, var
 .dlg { position:fixed; inset:0; z-index:40; display:grid; place-items:center; background:rgba(0,0,0,.55); }
 .dlg[hidden] { display:none; } .dlg form { width:min(420px,90vw); } .dlg input { width:100%; margin:6px 0 14px; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--text); font-size:16px; }
 .dlg-row { display:flex; gap:10px; justify-content:flex-end; } .dlg-row .lg-btn { width:auto; height:auto; font-size:15px; }
+
+/* ---------- mobile app layout ---------- */
+.mtop, .bnav, .mo, .mo-only { display:none; }
+.stat b em { font-style:normal; } .stat.c4 b em { display:none; }
+.drawer { position:fixed; inset:0; z-index:30; background:rgba(0,0,0,.55); }
+.drawer[hidden] { display:none; }
+.dpanel { position:absolute; inset:0 auto 0 0; width:min(84vw,340px); overflow:auto; padding:22px 18px 30px; background:linear-gradient(180deg,#04142a,#020a16);
+  border-right:1px solid var(--line); box-shadow:0 0 30px color-mix(in srgb, var(--cy) 35%, transparent); animation:slidein .22s ease-out; }
+@keyframes slidein { from { transform:translateX(-100%); } }
+.dclose { position:absolute; z-index:2; right:14px; top:14px; background:none; border:none; color:var(--text); font-size:24px; cursor:pointer; }
+.dnav { display:flex; flex-direction:column; gap:4px; margin:18px 0 20px; padding-bottom:16px; border-bottom:1px solid var(--line); }
+.dnav a { padding:12px 14px; border-radius:12px; font-size:17px; cursor:pointer; }
+.dnav a.on { background:color-mix(in srgb, var(--cy) 22%, transparent); border:1px solid var(--cy); box-shadow:0 0 14px color-mix(in srgb, var(--cy) 35%, transparent); }
+.dpanel h3 { margin:16px 0 10px; } .dpanel .themes { margin-top:6px; }
+
+@media (max-width:760px) {
+  body { padding-bottom:84px; }
+  .mtop { display:grid; grid-template-columns:44px 1fr 44px; align-items:center; padding:14px 16px 0; }
+  .mtop button { background:none; border:none; color:var(--text); font-size:26px; cursor:pointer; position:relative; }
+  .mtop i { position:absolute; top:2px; right:6px; width:9px; height:9px; border-radius:50%; background:var(--cy); box-shadow:0 0 8px var(--cy); }
+  .mtop i[hidden] { display:none; }
+  .mlogo { display:flex; flex-direction:column; align-items:center; color:var(--cy); filter:drop-shadow(0 0 8px var(--cy)); }
+  .mlogo svg { width:46px; } .mlogo b { color:#fff; letter-spacing:5px; font-size:22px; } .mlogo small { letter-spacing:3px; font-size:9px; color:var(--mut); }
+  .app { padding:10px 14px; gap:14px; }
+  .left, #conn { display:none; }
+  .mo-only { display:block; } .mo { display:flex; } .dk { display:none !important; }
+  .stats { grid-template-columns:repeat(4,1fr); gap:8px; }
+  .stat { flex-direction:column; gap:4px; padding:10px 4px; text-align:center; }
+  .stat i { width:34px; height:34px; font-size:18px; }
+  .stat span, .stat small { display:none; }
+  .stat b { font-size:20px; line-height:1.15; } .stat.c4 b { font-size:15px; }
+  #time { font-size:24px; } .clock { gap:10px; padding:12px; } .wx { padding-left:10px; } #wxIcon { font-size:28px; }
+  .stat b em, .stat.c4 b em { display:block; font-size:13px; font-weight:500; color:var(--text); }
+  .quick { grid-template-columns:repeat(3,minmax(0,1fr)); } .quick button { min-width:0; } .stats { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
+  .quick button { flex-direction:row; justify-content:flex-start; gap:10px; padding:12px; font-size:22px; }
+  .quick button span { font-size:14px; text-align:left; }
+  .hud { height:min(300px,72vw); }
+  #status { font-size:10px; }
+  .chat { max-height:150px; }
+  .chatrow { gap:6px; } #histBtn { align-self:flex-end; padding:5px 12px; }
+  .bar { position:static; padding:6px; }
+  .bar .eq { display:none; } .bar #mic { order:-1; width:48px; height:48px; font-size:20px; }
+  .wake { font-size:12px; }
+  .bnav { display:grid; grid-template-columns:repeat(5,1fr); position:fixed; left:10px; right:10px; bottom:10px; z-index:20; padding:8px 6px; border-radius:22px;
+    background:rgba(4,18,34,.92); border:1px solid var(--line); backdrop-filter:blur(10px); box-shadow:0 0 20px color-mix(in srgb, var(--cy) 20%, transparent); }
+  .bnav a { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:12px; padding:8px 0; border-radius:14px; cursor:pointer; color:var(--text); }
+  .bnav a i { font-style:normal; font-size:20px; }
+  .bnav a.on { color:var(--cy); background:color-mix(in srgb, var(--cy) 18%, transparent); }
+}

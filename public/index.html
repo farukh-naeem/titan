@@ -10,6 +10,12 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- MOBILE TOP BAR -->
+<header class="mtop">
+  <button id="mMenu" aria-label="Menu">☰</button>
+  <div class="mlogo"><svg viewBox="0 0 60 40"><path d="M4 4h52l-6 8H36v24h-12V12H10z" fill="none" stroke="currentColor" stroke-width="3"/></svg><b>TITAN</b><small>AI ASSISTANT</small></div>
+  <button id="mBell" aria-label="Reminders">🔔<i id="mBellDot" hidden></i></button>
+</header>
 <div class="app">
 
   <!-- LEFT -->
@@ -32,7 +38,7 @@
   </aside>
 
   <!-- CENTER -->
-  <main class="center">
+  <main class="center" id="home">
     <div class="top">
       <div class="hello">
         <label class="avatar" title="Photo badlein"><img id="avatarImg" alt=""><span id="avatarTxt">T</span><input type="file" id="avatarIn" accept="image/*" hidden></label>
@@ -72,7 +78,8 @@
       <button data-cmd="Aaj ka schedule batao">📅<span>Aaj ka Schedule</span></button>
       <button data-cmd="Meri pending tasks batao">✅<span>Mere Kaam</span></button>
       <button data-cmd="Meri nayi emails batao">✉️<span>Nayi Emails</span></button>
-      <button data-cmd="OfficeFlow mein aaj office ka haal batao: kitne log aaye, kaun late hai, aur mere pending kaam">🏢<span>Office</span></button>
+      <button class="dk" data-cmd="OfficeFlow mein aaj office ka haal batao: kitne log aaye, kaun late hai, aur mere pending kaam">🏢<span>Office</span></button>
+      <button class="mo" id="mMore">▦<span>More</span></button>
       <button id="qNote">📝<span>Note Likho</span></button>
       <button data-fill="Reminder lagao: ">⏰<span>Reminder Lagao</span></button>
     </div>
@@ -101,6 +108,10 @@
       <h3>Reminders <button class="plus" data-fill="Reminder lagao: ">+</button></h3>
       <ul id="remList" class="list"></ul>
     </section>
+    <section class="panel mo-only" id="notes2">
+      <h3>My Notes <button class="plus" id="addNote2">+</button></h3>
+      <ul id="noteList2" class="list"></ul>
+    </section>
     <section class="panel" id="conn">
       <h3>Connections</h3>
       <ul class="list conn">
@@ -128,6 +139,34 @@
     </section>
   </aside>
 </div>
+
+<!-- MOBILE DRAWER -->
+<div id="drawer" class="drawer" hidden>
+  <nav class="dpanel">
+    <button id="dClose" class="dclose" aria-label="Close">✕</button>
+    <div class="logo"><svg viewBox="0 0 60 40"><path d="M4 4h52l-6 8H36v24h-12V12H10z" fill="none" stroke="currentColor" stroke-width="3"/></svg><div><b>TITAN</b><small>AI ASSISTANT</small></div></div>
+    <div class="dnav">
+      <a data-go="home" class="on">🏠 Home</a><a data-go="tasks">☑️ Tasks</a><a data-go="notes2">📝 Notes</a>
+      <a data-cmd="Aaj aur kal ki meetings batao">📅 Calendar</a><a data-cmd="Meri ahem unread emails batao">✉️ Email</a>
+      <a data-cmd="OfficeFlow mein aaj office ka haal batao: kitne log aaye, kaun late hai, aur mere pending kaam">🏢 Office</a>
+      <a data-go="settings">⚙️ Settings</a>
+    </div>
+    <h3>🔗 Connections</h3>
+    <ul class="list conn"><li>Google <span id="dGoogle"></span></li><li>WhatsApp <span id="dWa"></span></li><li>OfficeFlow <span id="dOf"></span></li><li>AI Brain <span id="dBrain"></span></li></ul>
+    <h3>🎨 Theme</h3>
+    <div class="themes"><button data-t="blue"></button><button data-t="gold"></button><button data-t="red"></button><button data-t="green"></button></div>
+  </nav>
+</div>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav class="bnav">
+  <a data-go="home" class="on"><i>🏠</i>Home</a>
+  <a data-go="tasks"><i>☑️</i>Tasks</a>
+  <a data-go="notes2"><i>📝</i>Notes</a>
+  <a data-cmd="Aaj aur kal ki meetings batao"><i>📅</i>Calendar</a>
+  <a data-go="settings"><i>⚙️</i>Settings</a>
+</nav>
+
 <!-- LOGIN -->
 <div id="login" class="login" hidden>
   <div class="lg-left">

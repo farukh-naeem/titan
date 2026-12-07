@@ -89,23 +89,23 @@ const fmtDT = iso => { const d = new Date(iso); if (isNaN(d)) return iso; const 
 async function refresh() {
   let d; try { d = await api("/api/dashboard"); } catch { return; }
   const pend = d.tasks.filter(t => !t.done);
-  $("#sTask").textContent = pend.length + " Tasks"; $("#taskCount").textContent = `(${pend.length})`;
+  $("#sTask").innerHTML = pend.length + " <em>Tasks</em>"; $("#taskCount").textContent = `(${pend.length})`;
   $("#taskList").innerHTML = d.tasks.length ? [...pend, ...d.tasks.filter(t => t.done).slice(-3)].slice(0, 8).map(t =>
     `<li><input type="checkbox" data-id="${t.id}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${esc(t.title)}</span></li>`).join("") : `<li class="empty">Koi kaam nahi. + dabayein</li>`;
   $$("#taskList input").forEach(c => c.onchange = async () => { await api(`/api/tasks/${c.dataset.id}/toggle`, {}); refresh(); });
   $("#remList").innerHTML = d.reminders.length ? d.reminders.slice(0, 6).map(r => `<li><span class="dot"></span><b class="warn">${fmtDT(r.at)}</b> ${esc(r.text)}</li>`).join("") : `<li class="empty">Koi reminder nahi</li>`;
-  const nr = d.reminders[0]; $("#sRem").textContent = nr ? fmtT(nr.at) : "--"; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
-  $("#noteList").innerHTML = d.notes.length ? d.notes.slice(0, 6).map(n => `<li title="${esc(n.text)}">📄 ${esc(n.text.slice(0, 32))}</li>`).join("") : `<li class="empty">Koi note nahi</li>`;
+  const nr = d.reminders[0]; $("#sRem").innerHTML = (nr ? fmtT(nr.at) : "--") + " <em>Reminder</em>"; $("#mBellDot").hidden = !d.reminders.length; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
+  $("#noteList").innerHTML = $("#noteList2").innerHTML = d.notes.length ? d.notes.slice(0, 6).map(n => `<li title="${esc(n.text)}">📄 ${esc(n.text.slice(0, 32))}</li>`).join("") : `<li class="empty">Koi note nahi</li>`;
   const g = d.google;
   if (g) {
-    $("#sMeet").textContent = g.meetings.length + " Meetings"; $("#sMeetNext").textContent = g.meetings[0] ? "Agli: " + fmtT(g.meetings[0].start) : "Aaj aur koi nahi";
-    $("#sMail").textContent = g.unread == null ? "--" : g.unread + (g.unreadMore ? "+" : "") + " New";
-  } else { $("#sMeet").textContent = "--"; $("#sMeetNext").textContent = "Connect Google"; $("#sMail").textContent = "--"; }
-  const st = d.status, set = (el, ok, a, b) => { $(el).textContent = ok ? a : b; $(el).className = ok ? "ok" : "bad"; };
+    $("#sMeet").innerHTML = g.meetings.length + " <em>Meetings</em>"; $("#sMeetNext").textContent = g.meetings[0] ? "Agli: " + fmtT(g.meetings[0].start) : "Aaj aur koi nahi";
+    $("#sMail").innerHTML = (g.unread == null ? "--" : g.unread + (g.unreadMore ? "+" : "")) + " <em>Emails</em>";
+  } else { $("#sMeet").innerHTML = "-- <em>Meetings</em>"; $("#sMeetNext").textContent = "Connect Google"; $("#sMail").innerHTML = "-- <em>Emails</em>"; }
+  const st = d.status, set = (el, ok, a, b) => { for (const e of [$(el), $(el.replace("#c", "#d"))]) if (e) { e.textContent = ok ? a : b; e.className = ok ? "ok" : "bad"; } };
   set("#cGoogle", st.google, "● Connected", "● Not connected"); set("#cWa", st.whatsapp, "● Connected", "● Not connected");
-  if (d.officeflow?.error) { $("#cOf").textContent = "● Error"; $("#cOf").className = "bad"; $("#cOf").title = d.officeflow.error; } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
+  if (d.officeflow?.error) { for (const e of [$("#cOf"), $("#dOf")]) { e.textContent = "● Error"; e.className = "bad"; e.title = d.officeflow.error; } } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
   $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
-  $("#cBrain").textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); $("#cBrain").className = st.brain === "none" ? "bad" : "ok";
+  for (const e of [$("#cBrain"), $("#dBrain")]) { e.textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); e.className = st.brain === "none" ? "bad" : "ok"; }
   $("#gbtn").style.display = st.google ? "none" : ""; $("#gbtn").onclick = () => location.href = "/auth/google?t=" + encodeURIComponent(tok);
   if (!chat.length && d.history.length) { chat = d.history.map(m => ({ who: m.role === "user" ? "me" : "ai", text: String(m.content) })); drawChat(); }
 }
@@ -205,9 +205,18 @@ $("#clear").onclick = async () => { await api("/api/reset-chat", {}); chat = [];
 // quick actions
 $$("[data-cmd]").forEach(b => b.onclick = () => ask(b.dataset.cmd));
 $$("[data-fill]").forEach(b => b.onclick = () => { $("#txt").value = b.dataset.fill; $("#txt").focus(); });
-$$("[data-go]").forEach(b => b.onclick = () => { $$("nav a").forEach(a => a.classList.toggle("on", a === b)); const el = document.getElementById(b.dataset.go); (el || document.body).scrollIntoView({ behavior: "smooth" }); });
+const closeDrawer = () => $("#drawer").hidden = true;
+$$("[data-go]").forEach(b => b.onclick = () => {
+  const go = b.dataset.go; $$("[data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === go)); closeDrawer();
+  if (go === "home") return window.scrollTo({ top: 0, behavior: "smooth" });
+  const el = document.getElementById(go); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+$$(".drawer [data-cmd], .bnav [data-cmd]").forEach(b => b.addEventListener("click", closeDrawer));
+$("#mMenu").onclick = $("#mMore").onclick = () => $("#drawer").hidden = false;
+$("#dClose").onclick = closeDrawer; $("#drawer").onclick = e => { if (e.target.id === "drawer") closeDrawer(); };
+$("#mBell").onclick = () => document.querySelector(".right .panel:nth-child(2)").scrollIntoView({ behavior: "smooth" });
 async function quickNote() { const t = await askText("📝 Note likhein"); if (t?.trim()) { await api("/api/notes", { text: t.trim() }); refresh(); } }
-$("#qNote").onclick = quickNote; $("#addNote").onclick = quickNote;
+$("#qNote").onclick = quickNote; $("#addNote").onclick = quickNote; $("#addNote2").onclick = quickNote;
 $("#addTask").onclick = async () => { const t = await askText("✅ Naya kaam"); if (t?.trim()) { await api("/api/tasks", { title: t.trim() }); refresh(); } };
 
 // ---------- sound wave animation ----------
