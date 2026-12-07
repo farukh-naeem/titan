@@ -139,9 +139,10 @@ function setOrb(c) { orb.className = c; $("#mic").classList.toggle("on", c === "
 async function ask(text) {
   text = text.trim(); if (!text || busy) return;
   busy = true; stopRec(); add(text, "me"); setOrb("thinking"); status("Titan soch raha hai...");
-  try { const { reply } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); status("Bol raha hai..."); await speak(reply); refresh(); }
+  const t0 = Date.now();
+  try { const { reply, seconds } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`Jawab ${total}s mein (AI ${seconds ?? "?"}s)`); await speak(reply); refresh(); }
   catch (e) { add("Error: " + e.message, "ai"); }
-  busy = false; setOrb(""); status(wakeOn ? 'Sun raha hai... "Titan" bolein' : "Mic dabayein ya likhein");
+  busy = false; setOrb(""); if (wakeOn) status('Sun raha hai... "Titan" bolein');
   if (wakeOn) startWake();
 }
 function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } }

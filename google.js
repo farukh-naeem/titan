@@ -94,11 +94,10 @@ export async function runGoogleTool(name, i) {
   switch (name) {
     case "gmail_search": {
       const list = await g(`${GM}/messages?` + new URLSearchParams({ q: i.query || "in:inbox", maxResults: String(Math.min(i.max || 10, 20)) }));
-      const out = [];
-      for (const m of list.messages || []) {
+      const out = await Promise.all((list.messages || []).map(async m => {
         const d = await g(`${GM}/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`);
-        out.push({ id: m.id, from: hdr(d, "from"), subject: hdr(d, "subject"), date: hdr(d, "date"), snippet: d.snippet, unread: (d.labelIds || []).includes("UNREAD") });
-      }
+        return { id: m.id, from: hdr(d, "from"), subject: hdr(d, "subject"), date: hdr(d, "date"), snippet: d.snippet, unread: (d.labelIds || []).includes("UNREAD") };
+      }));
       return { emails: out };
     }
     case "gmail_read": {

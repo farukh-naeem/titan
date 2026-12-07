@@ -64,6 +64,9 @@ const tools = [
 ];
 
 async function runTool(name, input) {
+  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { console.log(`tool ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`); }
+}
+async function runToolInner(name, input) {
   if (name === "whatsapp_send") { try { return await runWaTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
@@ -149,7 +152,8 @@ app.use("/api", (req, res, next) => {
 
 app.post("/api/chat", async (req, res) => {
   if (!API_KEY && !geminiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
-  try { res.json({ reply: await chat(String(req.body.text || "").slice(0, 4000)) }); }
+  const t0 = Date.now();
+  try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1) }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 

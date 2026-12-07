@@ -41,7 +41,7 @@ async function call(contents, system, tools) {
     const msg = j.error?.message || "";
     if (r.status === 404 || /no longer available|not found|not supported|deprecated/i.test(msg)) { tried.add(model); model = await pickModel(tried); continue; }
     if (busyErr(r.status, msg)) {
-      if (attempt < 2) { await sleep(1500 * (attempt + 1)); continue; }   // same model, wait and retry
+      if (attempt < 1) { await sleep(1000); continue; }   // same model, wait and retry
       tried.add(model); try { model = await pickModel(tried); continue; } catch {} // then try another model
       throw new Error("Google ka AI is waqt busy hai, 1 minute baad dobara poochein.");
     }
