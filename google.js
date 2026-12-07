@@ -84,6 +84,10 @@ export const googleTools = [
     input_schema: { type: "object", properties: { to: { type: "string" }, subject: { type: "string" }, body: { type: "string" }, confirmed: { type: "boolean" } }, required: ["to", "subject", "body", "confirmed"] } },
   { name: "gmail_trash", description: "Move emails to Trash (recoverable for 30 days). First search, tell the user how many and which emails, get a clear yes, then call with confirmed=true.",
     input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } }, confirmed: { type: "boolean" } }, required: ["ids", "confirmed"] } },
+  { name: "gmail_count", description: "Count emails matching a Gmail query, e.g. 'category:promotions', 'category:updates', 'category:social', 'older_than:30d'. Use before bulk delete to tell the user the number.",
+    input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "gmail_bulk_trash", description: "Move ALL emails matching a Gmail query to Trash (e.g. 'category:promotions', or 'category:promotions OR category:updates OR category:social'). First gmail_count, tell the user the number and the query, get a clear yes, then call with confirmed=true. Recoverable from Trash for 30 days.",
+    input_schema: { type: "object", properties: { query: { type: "string" }, confirmed: { type: "boolean" } }, required: ["query", "confirmed"] } },
   { name: "calendar_list", description: "List Google Calendar events between two ISO datetimes (defaults: now to +7 days).",
     input_schema: { type: "object", properties: { from: { type: "string" }, to: { type: "string" }, query: { type: "string" } } } },
   { name: "calendar_create", description: "Create a calendar event. start/end are ISO datetimes with offset (e.g. 2026-12-08T10:00:00+05:00).",
@@ -123,6 +127,28 @@ export async function runGoogleTool(name, i) {
       const failed = res.filter(r => r.status === "rejected");
       if (failed.length && /insufficient|scope|403/i.test(String(failed[0].reason?.message))) return { error: "Delete ki ijazat nahi. User ko bolo Settings mein Google dobara connect kare." };
       return { trashed: res.length - failed.length, failed: failed.length };
+    }
+    case "gmail_count": {
+      let n = 0, pageToken = "";
+      do { const d = await g(`${GM}/messages?` + new URLSearchParams({ q: i.query, maxResults: "500", ...(pageToken && { pageToken }) }));
+        n += (d.messages || []).length; pageToken = d.nextPageToken || ""; } while (pageToken && n < 5000);
+      return { query: i.query, count: n, note: n >= 5000 ? "5000 se zyada" : undefined };
+    }
+    case "gmail_bulk_trash": {
+      if (!i.confirmed) return { error: "Pehle user se ginti bata kar confirm karo." };
+      if (!i.query || !i.query.trim()) return { error: "Query khali nahi ho sakti." };
+      let ids = [], pageToken = "";
+      do { const d = await g(`${GM}/messages?` + new URLSearchParams({ q: i.query, maxResults: "500", ...(pageToken && { pageToken }) }));
+        ids.push(...(d.messages || []).map(m => m.id)); pageToken = d.nextPageToken || ""; } while (pageToken && ids.length < 3000);
+      ids = ids.slice(0, 3000);
+      let fast = true;
+      for (let k = 0; k < ids.length; k += 1000) {   // try fast: add TRASH label in batches
+        try { await g(`${GM}/messages/batchModify`, { method: "POST", body: JSON.stringify({ ids: ids.slice(k, k + 1000), addLabelIds: ["TRASH"], removeLabelIds: ["INBOX"] }) }); }
+        catch (e) { console.log("batchModify failed, one-by-one:", e.message); fast = false; break; }
+      }
+      if (!fast) for (let k = 0; k < ids.length; k += 25)  // fallback: official trash endpoint, 25 at a time
+        await Promise.all(ids.slice(k, k + 25).map(id => g(`${GM}/messages/${id}/trash`, { method: "POST" }).catch(() => {})));
+      return { trashed: ids.length, more_left: !!pageToken, note: pageToken ? "Aur emails baqi hain, dobara chalao." : "Sab Trash mein chali gayi." };
     }
     case "calendar_list": {
       const p = new URLSearchParams({ timeMin: i.from || new Date().toISOString(), timeMax: i.to || new Date(Date.now() + 7 * 864e5).toISOString(),

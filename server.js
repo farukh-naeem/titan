@@ -72,7 +72,7 @@ const internetTool = { name: "internet_search", description: "Search the live in
 
 let turn = { brain: "", tools: [] };
 const LABEL = { gmail_search: "Emails dhoond raha hoon", gmail_read: "Email parh raha hoon", gmail_draft: "Email ka draft bana raha hoon",
-  gmail_send: "Email bhej raha hoon", gmail_trash: "Emails delete kar raha hoon", calendar_list: "Calendar dekh raha hoon",
+  gmail_send: "Email bhej raha hoon", gmail_trash: "Emails delete kar raha hoon", gmail_count: "Emails gin raha hoon", gmail_bulk_trash: "Saari emails Trash mein daal raha hoon", calendar_list: "Calendar dekh raha hoon",
   calendar_create: "Calendar mein event bana raha hoon", calendar_delete: "Event delete kar raha hoon", internet_search: "Internet par dhoond raha hoon",
   web_search: "Internet par dhoond raha hoon", save_note: "Note save kar raha hoon", search_notes: "Notes dekh raha hoon", add_task: "Task bana raha hoon",
   add_reminder: "Reminder laga raha hoon", whatsapp_send: "WhatsApp bhej raha hoon" };
@@ -118,7 +118,7 @@ const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur se
 - Notes, tasks aur reminders ke liye tools use karo. Koi zaroori baat ho to save_note se yaad rakho.
 - Notes sirf user ki apni likhi baatein hain. Aam maloomat, khabrein, mausam, deen (ahadith, quran), qeematein, ya koi bhi duniya ki baat ho to internet_search (ya web_search) use karo, notes mein mat dhoondo.
 - Kisi cheez ka pata na ho to guess mat karo: internet_search karo, warna saaf bata do.
-- Emails delete karne ke liye pehle gmail_search karo, user ko ginti aur kaun si emails bata kar haan lo, phir gmail_trash (Trash mein jati hain, 30 din tak wapas aa sakti hain).
+- Emails delete karne ke liye pehle gmail_search karo, user ko ginti aur kaun si emails bata kar haan lo, phir gmail_trash (Trash mein jati hain, 30 din tak wapas aa sakti hain). Bohat saari emails ya poori category (promotions, updates, social) ke liye gmail_count se ginti batao, haan lo, phir gmail_bulk_trash ek hi query se chalao (maslan "category:promotions OR category:updates OR category:social"). Kaam adhoora mat chhoro: more_left true ho to dobara chalao jab tak sab na ho jaye, phir batao kul kitni gayi.
 - Gmail aur Google Calendar ke tools hain. Email bhejne ya event delete karne se pehle hamesha poori detail bol kar user se haan lo. Shak ho to sirf draft banao.
 - User WhatsApp par bhi baat karta hai. WhatsApp par jawab saada text mein do. whatsapp_send se kisi ko message bhejne se pehle number aur message bol kar haan lo.
 - User ka apna office software OfficeFlow hai (attendance, tasks, meetings, approvals). Office/team/staff/attendance ke sawalon par officeflow_ tools use karo. Kuch banane ya badalne se pehle detail bol kar haan lo.
