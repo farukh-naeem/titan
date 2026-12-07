@@ -168,20 +168,34 @@ async function aiSpeak(text, voice) {
 }
 // Barge-in: while Titan speaks, keep listening. "Titan"/"ruko"/"bas"/"stop" cuts it off.
 let stopAudio = null, barge = null, bargeRec = null;
-const STOP = /(?:ruko|rukk?o|bas|stop|chup|رکو|بس|چپ|स्टॉप|रुको|बस)/i;
+// Decide if what the mic heard while Titan speaks is the USER interrupting (not Titan's own voice echo).
+// Each stop word in Urdu/Hindi script and its Roman form, so we can check whether Titan itself is saying it.
+const STOP_WORDS = [[/(?:bas|بس|बस)/i, "bas"], [/(?:ruko|rukko|رکو|रुको)/i, "ruko"], [/(?:stop|سٹاپ|اسٹاپ|स्टॉप)/i, "stop"], [/(?:chup|چپ|चुप)/i, "chup"]];
+function bargeDecision(t, spoken, isFinal) {
+  if (!t) return null;
+  const said = spoken.toLowerCase(), words = t.split(/\s+/).filter(Boolean);
+  if (said.includes(t.toLowerCase())) return null;              // exact echo
+  if (WAKE.test(t)) {
+    if (/titan/i.test(said) && words.length > 3) return null;   // Titan saying its own name inside a sentence
+    let rest = t.split(WAKE).pop().trim();
+    if (rest.split(/\s+/).length <= 2 && STOP_WORDS.some(([re]) => re.test(rest))) rest = "";   // "Titan ruko" = just stop
+    return { rest: isFinal ? rest : "" };
+  }
+  if (words.length > 4) return null;                             // a stop command is short; long text = echo
+  for (const [re, roman] of STOP_WORDS) if (re.test(t)) {
+    if (new RegExp("\\b" + roman + "\\b", "i").test(said)) return null;  // Titan's own reply has this word -> echo
+    return { rest: "" };
+  }
+  return null;
+}
 function startBarge(spoken) {
   if (!SR) return; barge = null;
   try { bargeRec = new SR(); } catch { return; }
   bargeRec.lang = $("#lang").value; bargeRec.continuous = true; bargeRec.interimResults = true;
-  const said = spoken.toLowerCase();
   bargeRec.onresult = e => {
-    const t = e.results[e.results.length - 1][0].transcript.trim(); console.log("barge heard:", t);
-    if (!t || said.includes(t.toLowerCase())) return;          // ignore Titan's own voice echo
-    if (WAKE.test(t) || STOP.test(t)) {
-      const rest = WAKE.test(t) ? t.split(WAKE).pop().trim() : "";
-      barge = { rest: e.results[e.results.length - 1].isFinal ? rest : "" };
-      stopBarge(); stopSpeaking(); status("Ji, boliye...");
-    }
+    const res = e.results[e.results.length - 1], t = res[0].transcript.trim(); console.log("barge heard:", t);
+    const d = bargeDecision(t, spoken, res.isFinal);
+    if (d) { barge = { rest: d.rest }; stopBarge(); stopSpeaking(); status("Ji, boliye..."); }
   };
   bargeRec.onend = () => { if (bargeRec && speaking) try { bargeRec.start(); } catch {} };
   try { bargeRec.start(); } catch {}
