@@ -123,10 +123,39 @@
         <label>Titan ki awaz <select id="voice"></select></label>
         <button class="small" id="testVoice">🔊 Awaz suno</button>
         <button class="small" id="clear">New chat</button>
+        <button class="small" id="logout">Logout</button>
       </div>
     </section>
   </aside>
 </div>
+<!-- LOGIN -->
+<div id="login" class="login" hidden>
+  <div class="lg-left">
+    <svg class="lg-rings" viewBox="0 0 400 400" fill="none">
+      <g class="r s1"><circle cx="200" cy="200" r="185" stroke="var(--cy)" stroke-opacity=".5"/><circle cx="200" cy="200" r="176" stroke="var(--cy)" stroke-width="10" stroke-dasharray="1.5 7.7" stroke-opacity=".6"/></g>
+      <g class="r s2"><circle cx="200" cy="200" r="158" stroke="var(--cy)" stroke-width="6" stroke-dasharray="120 30 40 30 90 50"/><circle cx="200" cy="200" r="150" stroke="var(--amb)" stroke-width="4" stroke-dasharray="60 880" stroke-linecap="round"/></g>
+      <g class="r s4"><circle cx="200" cy="200" r="128" stroke="var(--cy)" stroke-width="1.5" stroke-dasharray="4 6"/></g>
+      <path d="M150 140h100l-12 16h-26v60h-24v-60h-26z" fill="none" stroke="var(--cy)" stroke-width="4"/>
+      <text x="200" y="262" text-anchor="middle" fill="#fff" font-size="40" letter-spacing="8" font-weight="700" font-family="Segoe UI,Arial">TITAN</text>
+      <text x="200" y="288" text-anchor="middle" fill="var(--text)" font-size="12" letter-spacing="5" font-family="Segoe UI,Arial">AI ASSISTANT</text>
+    </svg>
+    <div class="lg-globe"></div>
+  </div>
+  <form class="lg-card" id="lgForm" autocomplete="on">
+    <div class="lg-badge"><svg viewBox="0 0 60 40"><path d="M4 4h52l-6 8H36v24h-12V12H10z" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+    <h2>Welcome Back</h2>
+    <p class="mut">Sign in to your TITAN account</p>
+    <label class="lg-in"><span>✉</span><input id="lgEmail" type="email" placeholder="Enter your email" autocomplete="username"></label>
+    <label class="lg-in"><span>🔒</span><input id="lgPass" type="password" placeholder="Enter your password" autocomplete="current-password" required><button type="button" id="lgEye" aria-label="Password dikhayein">👁</button></label>
+    <div class="lg-row"><label><input type="checkbox" id="lgRemember" checked> Remember me</label><a href="#" id="lgForgot">Forgot Password?</a></div>
+    <div id="lgMsg" class="lg-msg"></div>
+    <button class="lg-btn" id="lgBtn">Sign In</button>
+  </form>
+</div>
+
+<!-- small input dialog -->
+<div id="dlg" class="dlg" hidden><form class="panel" id="dlgForm"><h3 id="dlgTitle"></h3><input id="dlgIn" autocomplete="off"><div class="dlg-row"><button type="button" class="small" id="dlgNo">Cancel</button><button class="lg-btn" style="padding:8px 18px">Save</button></div></form></div>
+
 <script src="app.js"></script>
 </body>
 </html>

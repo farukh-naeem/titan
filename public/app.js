@@ -1,7 +1,8 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const orb = $("#orb"), statusEl = $("#status"), log = $("#log");
-let pass = localStorage.getItem("titan_pass") || "";
+let tok = localStorage.getItem("titan_tok") || sessionStorage.getItem("titan_tok") || "";
+localStorage.removeItem("titan_pass");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const WAKE = /\b(titan|ٹائٹن|टाइटन|taitan|tighten)\b/i;
 let busy = false, rec = null, wakeOn = false, speaking = false, histFull = false, chat = [];
@@ -46,10 +47,41 @@ greet(); clock(); weather(); setInterval(clock, 10000); setInterval(greet, 60000
 
 // ---------- API ----------
 async function api(path, body) {
-  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", "x-titan-password": pass }, body: body ? JSON.stringify(body) : undefined });
-  if (r.status === 401) { pass = prompt("Titan password:") || ""; localStorage.setItem("titan_pass", pass); return api(path, body); }
+  const r = await fetch(path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", "x-titan-token": tok }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { showLogin(); throw new Error("Login zaroori hai"); }
   const j = await r.json(); if (!r.ok) throw new Error(j.error || "Error"); return j;
 }
+
+// ---------- login screen ----------
+function showLogin(msg) { $("#login").hidden = false; $("#lgMsg").textContent = msg || ""; setTimeout(() => ($("#lgEmail").value ? $("#lgPass") : $("#lgEmail")).focus(), 50); }
+$("#lgEmail").value = S("email");
+$("#lgEye").onclick = () => { const p = $("#lgPass"); p.type = p.type === "password" ? "text" : "password"; };
+$("#lgForgot").onclick = e => { e.preventDefault(); $("#lgMsg").className = "lg-msg info"; $("#lgMsg").textContent = "Password Render mein titan → Environment → APP_PASSWORD mein hai."; };
+$("#lgForm").onsubmit = async e => {
+  e.preventDefault(); const btn = $("#lgBtn"); btn.disabled = true; $("#lgMsg").className = "lg-msg"; $("#lgMsg").textContent = "";
+  try {
+    const r = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: $("#lgEmail").value, password: $("#lgPass").value, remember: $("#lgRemember").checked }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Login nahi hua");
+    tok = j.token; setS("email", $("#lgEmail").value.trim());
+    (($("#lgRemember").checked) ? localStorage : sessionStorage).setItem("titan_tok", tok);
+    $("#lgPass").value = ""; $("#login").hidden = true; refresh();
+  } catch (err) { $("#lgMsg").textContent = err.message; }
+  btn.disabled = false;
+};
+$("#logout").onclick = async () => { try { await api("/api/logout", {}); } catch {} localStorage.removeItem("titan_tok"); sessionStorage.removeItem("titan_tok"); tok = ""; chat = []; drawChat(); showLogin(); };
+fetch("/api/me", { headers: { "x-titan-token": tok } }).then(r => r.json()).then(m => { if (m.needLogin) showLogin(); }).catch(() => {});
+
+// ---------- small input dialog (replaces browser prompt) ----------
+function askText(title) {
+  return new Promise(res => {
+    $("#dlgTitle").textContent = title; $("#dlgIn").value = ""; $("#dlg").hidden = false; setTimeout(() => $("#dlgIn").focus(), 30);
+    const done = v => { $("#dlg").hidden = true; $("#dlgForm").onsubmit = $("#dlgNo").onclick = null; res(v); };
+    $("#dlgForm").onsubmit = e => { e.preventDefault(); done($("#dlgIn").value); };
+    $("#dlgNo").onclick = () => done(null);
+  });
+}
+
 const fmtT = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
 const fmtDT = iso => { const d = new Date(iso); if (isNaN(d)) return iso; const today = d.toDateString() === new Date().toDateString(); return (today ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " ") + fmtT(iso); };
 
@@ -74,7 +106,7 @@ async function refresh() {
   if (d.officeflow?.error) { $("#cOf").textContent = "● Error"; $("#cOf").className = "bad"; $("#cOf").title = d.officeflow.error; } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
   $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
   $("#cBrain").textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); $("#cBrain").className = st.brain === "none" ? "bad" : "ok";
-  $("#gbtn").style.display = st.google ? "none" : ""; $("#gbtn").onclick = () => location.href = "/auth/google?p=" + encodeURIComponent(pass);
+  $("#gbtn").style.display = st.google ? "none" : ""; $("#gbtn").onclick = () => location.href = "/auth/google?t=" + encodeURIComponent(tok);
   if (!chat.length && d.history.length) { chat = d.history.map(m => ({ who: m.role === "user" ? "me" : "ai", text: String(m.content) })); drawChat(); }
 }
 refresh(); setInterval(refresh, 60000);
@@ -118,7 +150,7 @@ function browserSpeak(text, uri) {
   });
 }
 async function aiSpeak(text, voice) {
-  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json", "x-titan-password": pass }, body: JSON.stringify({ text, voice }) });
+  const r = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json", "x-titan-token": tok }, body: JSON.stringify({ text, voice }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "TTS failed");
   const url = URL.createObjectURL(await r.blob());
   if (audioEl) audioEl.pause();
@@ -174,9 +206,9 @@ $("#clear").onclick = async () => { await api("/api/reset-chat", {}); chat = [];
 $$("[data-cmd]").forEach(b => b.onclick = () => ask(b.dataset.cmd));
 $$("[data-fill]").forEach(b => b.onclick = () => { $("#txt").value = b.dataset.fill; $("#txt").focus(); });
 $$("[data-go]").forEach(b => b.onclick = () => { $$("nav a").forEach(a => a.classList.toggle("on", a === b)); const el = document.getElementById(b.dataset.go); (el || document.body).scrollIntoView({ behavior: "smooth" }); });
-async function quickNote() { const t = prompt("Note likhein:"); if (t?.trim()) { await api("/api/notes", { text: t.trim() }); refresh(); } }
+async function quickNote() { const t = await askText("📝 Note likhein"); if (t?.trim()) { await api("/api/notes", { text: t.trim() }); refresh(); } }
 $("#qNote").onclick = quickNote; $("#addNote").onclick = quickNote;
-$("#addTask").onclick = async () => { const t = prompt("Naya kaam:"); if (t?.trim()) { await api("/api/tasks", { title: t.trim() }); refresh(); } };
+$("#addTask").onclick = async () => { const t = await askText("✅ Naya kaam"); if (t?.trim()) { await api("/api/tasks", { title: t.trim() }); refresh(); } };
 
 // ---------- sound wave animation ----------
 const cv = $("#wave"), cx = cv.getContext("2d"); let ph = 0;
