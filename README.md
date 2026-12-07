@@ -45,10 +45,11 @@ Titan email bhejne aur event delete karne se pehle hamesha aap se haan poochega.
    - UPSTASH_REDIS_REST_TOKEN
 3. Dono Render -> titan -> Environment mein daalein. Ab notes/tasks/reminders restart par nahi mitenge.
 
-## Titan ko jagaye rakhna (GitHub, free)
-GitHub repo -> Settings -> Secrets and variables -> Actions -> **Variables** tab -> New variable:
-`TITAN_URL` = `https://aap-ka-render-link`
-Ab GitHub har ~10 minute Titan ko jagata rahega, taake reminders aur briefing waqt par jayen.
+## Titan ko jagaye rakhna (cron-job.org, free)
+Render free plan 15 minute baad so jata hai, phir reminders aur briefing nahi jate.
+1. https://cron-job.org par free account banayein.
+2. Create cronjob -> URL: `https://aap-ka-render-link/health` -> Every 10 minutes -> Save.
+Ab Titan hamesha jaagta rahega. (Render free plan mahine ke 750 ghante deta hai, ek service ke liye kaafi.)
 
 ## Subah ki briefing (WhatsApp)
 Har roz BRIEFING_TIME (default 08:00, Pakistan time) par WhatsApp par aaj ki meetings, ahem emails aur tasks aayenge.
