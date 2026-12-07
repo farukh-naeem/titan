@@ -304,6 +304,12 @@ setInterval(async () => {
 }, 30000);
 
 app.get("/health", (req, res) => res.send("ok"));
+// Never show internal error details (file paths, stack) to the browser
+app.use((err, req, res, next) => {
+  const st = err.status || err.statusCode || 500;
+  if (st >= 500) console.error(err);
+  res.status(st).json({ error: st === 413 ? "Message bohat lamba hai" : st === 400 ? "Ghalat request" : "Server error" });
+});
 // ---------- daily morning briefing on WhatsApp ----------
 const BRIEF_AT = process.env.BRIEFING_TIME || "08:00"; // Pakistan time, HH:MM; "off" to disable
 const TZ = process.env.TIMEZONE || "Asia/Karachi";
