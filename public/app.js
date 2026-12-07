@@ -174,7 +174,7 @@ async function ask(text) {
   text = text.trim(); if (!text || busy) return;
   busy = true; stopRec(); add(text, "me"); setOrb("thinking"); status("Titan soch raha hai...");
   const t0 = Date.now();
-  try { const { reply, seconds } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`Jawab ${total}s mein (AI ${seconds ?? "?"}s)`); await speak(reply); refresh(); }
+  try { const { reply, seconds, brain, tools, fail } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
   catch (e) { add("Error: " + e.message, "ai"); }
   busy = false; setOrb(""); if (wakeOn) status('Sun raha hai... "Titan" bolein');
   if (wakeOn) startWake();

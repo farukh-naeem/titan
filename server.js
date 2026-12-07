@@ -70,8 +70,9 @@ const tools = [
 const internetTool = { name: "internet_search", description: "Search the live internet for any general knowledge, news, religion (hadith/Quran), prices, weather, facts. Returns a summary with sources.",
   input_schema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } };
 
+let turn = { brain: "", tools: [] };
 async function runTool(name, input) {
-  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { console.log(`tool ${name}: ${((Date.now() - t0) / 1000).toFixed(1)}s`); }
+  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); console.log(`tool ${name}: ${sec}s`); }
 }
 async function runToolInner(name, input) {
   if (name.startsWith("officeflow_")) { try { return await runOfficeflowTool(name, input); } catch (e) { return { error: e.message }; } }
@@ -128,14 +129,14 @@ async function claude(messages) {
 }
 
 async function chat(userText, channel = "app") {
-  const db = load();
+  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [] };
   if (!API_KEY && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady()) {
-      try { reply = await openaiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool); }
-      catch (e) { if (!geminiReady()) throw e; console.error("OpenAI failed, using Gemini:", e.message); }
+      try { reply = await openaiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool); turn.brain = "ChatGPT"; }
+      catch (e) { if (!geminiReady()) throw e; turn.fail = e.message.slice(0, 120); console.error("OpenAI failed, using Gemini:", e.message); }
     }
-    if (reply === undefined) reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool);
+    if (reply === undefined) { reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool); turn.brain = "Gemini"; }
     const d = load();
     d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
     save(d);
@@ -207,7 +208,7 @@ app.use("/api", (req, res, next) => {
 app.post("/api/chat", async (req, res) => {
   if (!API_KEY && !geminiReady() && !openaiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
   const t0 = Date.now();
-  try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1) }); }
+  try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
 });
 
