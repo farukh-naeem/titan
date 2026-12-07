@@ -32,6 +32,17 @@ export async function openaiChat(history, userText, system, tools, runTool) {
   return "Maaf kijiye, ye kaam mukammal nahi ho saka.";
 }
 
+// ChatGPT voice (OpenAI text-to-speech) -> mp3 bytes
+export async function openaiTts(text, voice = "onyx") {
+  const r = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST", headers: { Authorization: "Bearer " + KEY, "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.OPENAI_TTS_MODEL || "gpt-4o-mini-tts", voice, input: text, response_format: "mp3",
+      instructions: "Speak in natural, warm Pakistani Urdu (the text is Roman Urdu). Friendly, clear, medium pace, like a helpful personal assistant." })
+  });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message || `OpenAI voice error ${r.status}`); }
+  return Buffer.from(await r.arrayBuffer());
+}
+
 // Live internet search via OpenAI Responses API (built-in web_search tool)
 export async function openaiSearch(query) {
   const r = await fetch("https://api.openai.com/v1/responses", {

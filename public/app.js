@@ -123,6 +123,8 @@ drawChat();
 $("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Close" : "🕘 History"; drawChat(); };
 
 // ---------- voice ----------
+const OA_VOICES = [["onyx", "ChatGPT Mard (gehri)"], ["ash", "ChatGPT Mard (saaf)"], ["echo", "ChatGPT Mard (narm)"], ["coral", "ChatGPT Aurat (garam)"], ["nova", "ChatGPT Aurat (josh)"], ["shimmer", "ChatGPT Aurat (narm)"]];
+if (!S("voice_v2")) { setS("voice", "oa:onyx"); setS("voice_v2", "1"); }   // one-time switch to ChatGPT voice
 const AI_VOICES = [["Charon", "AI Mard (gehri awaz)"], ["Puck", "AI Mard (josh wali)"], ["Kore", "AI Aurat (saaf)"], ["Aoede", "AI Aurat (narm)"]];
 let aiFailed = false, audioEl = null;
 function bestBrowserVoice(lang) {
@@ -131,11 +133,12 @@ function bestBrowserVoice(lang) {
   return vs.slice().sort((a, b) => score(b) - score(a))[0];
 }
 function fillVoices() {
-  const sel = $("#voice"), cur = S("voice") || "ai:Charon";
+  const sel = $("#voice"), cur = S("voice") || "oa:onyx";
   const bv = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-  sel.innerHTML = `<optgroup label="AI awaz (Gemini, behtareen)">${AI_VOICES.map(([v, t]) => `<option value="ai:${v}">${t}</option>`).join("")}</optgroup>
+  sel.innerHTML = `<optgroup label="ChatGPT awaz (sab se natural)">${OA_VOICES.map(([v, t]) => `<option value="oa:${v}">${t}</option>`).join("")}</optgroup>
+    <optgroup label="AI awaz (Gemini, muft)">${AI_VOICES.map(([v, t]) => `<option value="ai:${v}">${t}</option>`).join("")}</optgroup>
     <optgroup label="Browser awaz"><option value="auto">Auto (sab se achi)</option>${bv.map(v => `<option value="b:${esc(v.voiceURI)}">${esc(v.name)} (${v.lang})</option>`).join("")}</optgroup>`;
-  sel.value = cur; if (!sel.value) sel.value = "ai:Charon";
+  sel.value = cur; if (!sel.value) sel.value = "oa:onyx";
 }
 fillVoices(); if (window.speechSynthesis) speechSynthesis.onvoiceschanged = fillVoices;
 $("#voice").onchange = e => { setS("voice", e.target.value); aiFailed = false; };
@@ -185,7 +188,11 @@ async function speak(text) {
   try { return await speakInner(text); } finally { stopBarge(); }
 }
 async function speakInner(text) {
-  const mode = S("voice") || "ai:Charon";
+  const mode = S("voice") || "oa:onyx";
+  if (mode.startsWith("oa:") && !aiFailed) {
+    try { return await aiSpeak(text, mode); }
+    catch (e) { console.warn("ChatGPT awaz nahi chali:", e.message); try { return await aiSpeak(text, "Charon"); } catch {} aiFailed = true; speaking = false; }
+  }
   if (mode.startsWith("ai:") && !aiFailed) {
     try { return await aiSpeak(text, mode.slice(3)); }
     catch (e) { aiFailed = true; speaking = false; console.warn("AI awaz nahi chali:", e.message); statusEl.title = "AI awaz nahi chali, browser awaz use ho rahi hai"; }

@@ -4,7 +4,7 @@ import path from "path";
 import crypto from "crypto";
 import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.js";
 import { officeflowTools, runOfficeflowTool, officeflowReady, officeflowSummary } from "./officeflow.js";
-import { openaiChat, openaiReady, openaiSearch } from "./openai.js";
+import { openaiChat, openaiReady, openaiSearch, openaiTts } from "./openai.js";
 import { geminiChat, geminiReady, geminiTts, geminiSearch } from "./gemini.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
@@ -255,8 +255,12 @@ app.get("/api/due", (req, res) => {
 // ---------- natural voice ----------
 app.post("/api/tts", async (req, res) => {
   try {
-    const audio = await geminiTts(String(req.body.text || "").slice(0, 1500), String(req.body.voice || "Kore").replace(/[^A-Za-z]/g, ""));
-    res.set("content-type", "audio/wav").send(audio);
+    const text = String(req.body.text || "").slice(0, 1500), v = String(req.body.voice || "Kore");
+    if (v.startsWith("oa:")) {
+      if (!openaiReady()) throw new Error("OPENAI_API_KEY nahi hai");
+      return res.set("content-type", "audio/mpeg").send(await openaiTts(text, v.slice(3).replace(/[^a-z]/g, "") || "onyx"));
+    }
+    res.set("content-type", "audio/wav").send(await geminiTts(text, v.replace(/[^A-Za-z]/g, "")));
   } catch (e) { res.status(503).json({ error: e.message }); }
 });
 
