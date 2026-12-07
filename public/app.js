@@ -4,7 +4,8 @@ const orb = $("#orb"), statusEl = $("#status"), log = $("#log");
 let tok = localStorage.getItem("titan_tok") || sessionStorage.getItem("titan_tok") || "";
 localStorage.removeItem("titan_pass");
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const WAKE = /\b(titan|ٹائٹن|टाइटन|taitan|tighten)\b/i;
+// No \b: it doesn't work with Urdu/Hindi letters
+const WAKE = /(?:titan|taitan|tighten|titen|tyton|ٹائٹن|ٹائیٹن|ٹیٹن|ٹائٹان|تائتن|طائٹن|टाइटन|टायटन|टाइटैन)/i;
 let busy = false, rec = null, wakeOn = false, speaking = false, histFull = false, chat = [];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const status = t => statusEl.textContent = t;
@@ -192,7 +193,7 @@ function listenOnce() {
 function startWake() {
   if (!SR || busy) return; stopRec();
   rec = new SR(); rec.lang = $("#lang").value; rec.continuous = true;
-  rec.onresult = e => { const t = e.results[e.results.length - 1][0].transcript;
+  rec.onresult = e => { const t = e.results[e.results.length - 1][0].transcript; console.log("heard:", t);
     if (WAKE.test(t)) { const rest = t.split(WAKE).pop().trim(); if (rest.length > 3) ask(rest); else { stopRec(); speak("Ji?").then(listenOnce); } } };
   rec.onend = () => { if (wakeOn && !busy) setTimeout(startWake, 300); };
   try { rec.start(); } catch {}
