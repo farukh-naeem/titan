@@ -107,7 +107,7 @@ async function refresh() {
   if (d.officeflow?.error) { for (const e of [$("#cOf"), $("#dOf")]) { e.textContent = "● Error"; e.className = "bad"; e.title = d.officeflow.error; } } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
   $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
   for (const e of [$("#cBrain"), $("#dBrain")]) { e.textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); e.className = st.brain === "none" ? "bad" : "ok"; }
-  $("#gbtn").style.display = ""; $("#gbtn").textContent = st.google ? "Google dobara connect" : "Connect Google"; $("#gbtn").onclick = () => location.href = "/auth/google?t=" + encodeURIComponent(tok);
+  $("#gbtn").style.display = ""; $("#gbtn").textContent = st.google ? "Google dobara connect" : "Connect Google"; $("#dGbtn").onclick = $("#gbtn").onclick = () => location.href = "/auth/google?t=" + encodeURIComponent(tok);
   if (!chat.length && d.history.length) { chat = d.history.map(m => ({ who: m.role === "user" ? "me" : "ai", text: String(m.content) })); drawChat(); }
 }
 refresh(); setInterval(refresh, 60000);
@@ -188,7 +188,7 @@ async function speakInner(text) {
   const mode = S("voice") || "ai:Charon";
   if (mode.startsWith("ai:") && !aiFailed) {
     try { return await aiSpeak(text, mode.slice(3)); }
-    catch (e) { aiFailed = true; speaking = false; status("AI awaz nahi chali (" + e.message + "), browser awaz use ho rahi hai"); }
+    catch (e) { aiFailed = true; speaking = false; console.warn("AI awaz nahi chali:", e.message); statusEl.title = "AI awaz nahi chali, browser awaz use ho rahi hai"; }
   }
   return browserSpeak(text, mode.startsWith("b:") ? mode.slice(2) : "");
 }

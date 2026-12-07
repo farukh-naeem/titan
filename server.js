@@ -136,6 +136,9 @@ async function claude(messages) {
 }
 
 async function chat(userText, channel = "app") {
+  try { return await chatInner(userText, channel); } finally { turn.busy = false; }
+}
+async function chatInner(userText, channel = "app") {
   const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true };
   if (!API_KEY && (openaiReady() || geminiReady())) {
     let reply;
@@ -215,8 +218,11 @@ app.use("/api", (req, res, next) => {
 app.get("/api/progress", (req, res) => res.json({ busy: !!turn.busy, now: turn.now, done: turn.done || [] }));
 app.post("/api/chat", async (req, res) => {
   if (!API_KEY && !geminiReady() && !openaiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
+  const text = String(req.body?.text || "").trim().slice(0, 4000);
+  if (!text) return res.status(400).json({ error: "Khaali message" });
+  if (turn.busy) return res.status(429).json({ error: "Titan abhi pichla kaam kar raha hai, thora ruk kar bolein." });
   const t0 = Date.now();
-  try { const reply = await chat(String(req.body.text || "").slice(0, 4000)); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail }); }
+  try { const reply = await chat(text); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
   finally { turn.busy = false; }
 });

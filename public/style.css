@@ -164,3 +164,8 @@ nav a:hover, nav a.on { background:linear-gradient(90deg, color-mix(in srgb, var
   .bnav a i { font-style:normal; font-size:20px; }
   .bnav a.on { color:var(--cy); background:color-mix(in srgb, var(--cy) 18%, transparent); }
 }
+/* small phones: quick button text must fit */
+@media (max-width:400px) {
+  .quick button { gap:6px; padding:10px 8px; font-size:18px; overflow:hidden; }
+  .quick button span { font-size:12px; overflow-wrap:anywhere; min-width:0; }
+}
