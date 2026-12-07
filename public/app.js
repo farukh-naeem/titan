@@ -224,7 +224,8 @@ async function ask(text) {
   catch (e) { endLive(); add("Error: " + e.message, "ai"); }
   busy = false; setOrb("");
   if (barge) { const b = barge; barge = null; return b.rest.length > 3 ? ask(b.rest) : listenOnce(); }
-  if (wakeOn) { status('Sun raha hai... "Titan" bolein'); startWake(); }
+  if (wakeOn) { followUntil = Date.now() + FOLLOW_MS; status("Ab seedha bolein (Titan kahe baghair)..."); startWake();
+    setTimeout(() => { if (wakeOn && !busy && Date.now() >= followUntil) status('Sun raha hai... "Titan" bolein'); }, FOLLOW_MS + 200); }
 }
 function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } }
 function listenOnce() { barge = null;
@@ -237,10 +238,13 @@ function listenOnce() { barge = null;
   rec.onend = () => { rec = null; setOrb(""); if (final) ask(final.replace(WAKE, "").trim() || final); else { status("Kuch suna nahi"); if (wakeOn) startWake(); } };
   rec.start();
 }
+let followUntil = 0; const FOLLOW_MS = 12000;
 function startWake() {
   if (!SR || busy) return; stopRec();
   rec = new SR(); rec.lang = $("#lang").value; rec.continuous = true;
   rec.onresult = e => { const t = e.results[e.results.length - 1][0].transcript; console.log("heard:", t);
+    // conversation mode: right after Titan answers, a follow-up works without saying "Titan"
+    if (!WAKE.test(t) && Date.now() < followUntil && t.trim().length > 3) { followUntil = 0; return ask(t.trim()); }
     if (WAKE.test(t)) { const parts = t.split(WAKE), rest = parts.pop().trim(), before = parts.join(" ");
       if (rest.length > 3) return ask(rest);
       const greet = /kaise|kai?se|ksy|kesy|کیسے|کیسا|कैसे|how are/i.test(before) ? "Main bilkul theek hoon, shukriya. Bataiye kya kaam hai?"
