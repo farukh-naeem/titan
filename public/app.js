@@ -156,10 +156,35 @@ async function aiSpeak(text, voice) {
   const url = URL.createObjectURL(await r.blob());
   if (audioEl) audioEl.pause();
   audioEl = new Audio(url); speaking = true;
-  await new Promise(res => { audioEl.onended = audioEl.onerror = res; audioEl.play().catch(res); });
+  await new Promise(res => { stopAudio = res; audioEl.onended = audioEl.onerror = res; audioEl.play().catch(res); });
   speaking = false; URL.revokeObjectURL(url);
 }
+// Barge-in: while Titan speaks, keep listening. "Titan"/"ruko"/"bas"/"stop" cuts it off.
+let stopAudio = null, barge = null, bargeRec = null;
+const STOP = /(?:ruko|rukk?o|bas|stop|chup|رکو|بس|چپ|स्टॉप|रुको|बस)/i;
+function startBarge(spoken) {
+  if (!SR) return; barge = null;
+  try { bargeRec = new SR(); } catch { return; }
+  bargeRec.lang = $("#lang").value; bargeRec.continuous = true; bargeRec.interimResults = true;
+  const said = spoken.toLowerCase();
+  bargeRec.onresult = e => {
+    const t = e.results[e.results.length - 1][0].transcript.trim(); console.log("barge heard:", t);
+    if (!t || said.includes(t.toLowerCase())) return;          // ignore Titan's own voice echo
+    if (WAKE.test(t) || STOP.test(t)) {
+      const rest = WAKE.test(t) ? t.split(WAKE).pop().trim() : "";
+      barge = { rest: e.results[e.results.length - 1].isFinal ? rest : "" };
+      stopBarge(); stopSpeaking(); status("Ji, boliye...");
+    }
+  };
+  bargeRec.onend = () => { if (bargeRec && speaking) try { bargeRec.start(); } catch {} };
+  try { bargeRec.start(); } catch {}
+}
+function stopBarge() { const r = bargeRec; bargeRec = null; if (r) { r.onend = null; try { r.abort(); } catch {} } }
 async function speak(text) {
+  startBarge(text);
+  try { return await speakInner(text); } finally { stopBarge(); }
+}
+async function speakInner(text) {
   const mode = S("voice") || "ai:Charon";
   if (mode.startsWith("ai:") && !aiFailed) {
     try { return await aiSpeak(text, mode.slice(3)); }
@@ -167,7 +192,7 @@ async function speak(text) {
   }
   return browserSpeak(text, mode.startsWith("b:") ? mode.slice(2) : "");
 }
-function stopSpeaking() { if (audioEl) audioEl.pause(); if (window.speechSynthesis) speechSynthesis.cancel(); speaking = false; }
+function stopSpeaking() { if (audioEl) audioEl.pause(); if (stopAudio) { stopAudio(); stopAudio = null; } if (window.speechSynthesis) speechSynthesis.cancel(); speaking = false; }
 function setOrb(c) { orb.className = c; $("#mic").classList.toggle("on", c === "listening"); const l = $("#orb .label"); l.textContent = c === "listening" ? "LISTENING" : c === "thinking" ? "PROCESSING" : "ONLINE"; }
 
 async function ask(text) {
@@ -176,11 +201,12 @@ async function ask(text) {
   const t0 = Date.now();
   try { const { reply, seconds, brain, tools, fail } = await api("/api/chat", { text }); add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
   catch (e) { add("Error: " + e.message, "ai"); }
-  busy = false; setOrb(""); if (wakeOn) status('Sun raha hai... "Titan" bolein');
-  if (wakeOn) startWake();
+  busy = false; setOrb("");
+  if (barge) { const b = barge; barge = null; return b.rest.length > 3 ? ask(b.rest) : listenOnce(); }
+  if (wakeOn) { status('Sun raha hai... "Titan" bolein'); startWake(); }
 }
 function stopRec() { if (rec) { rec.onend = null; try { rec.abort(); } catch {} rec = null; } }
-function listenOnce() {
+function listenOnce() { barge = null;
   if (!SR) return alert("Is browser mein voice nahi chalti. Chrome use karein.");
   if (orb.className === "listening") { stopRec(); setOrb(""); return; }
   stopRec(); stopSpeaking();
