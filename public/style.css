@@ -216,3 +216,11 @@ nav a:hover, nav a.on { background:linear-gradient(90deg, color-mix(in srgb, var
 }
 @media (max-width:760px) { .bar { box-shadow:0 0 0 10px var(--bg), 0 0 18px color-mix(in srgb, var(--cy) 30%, transparent) !important; background:var(--bg) !important; } }
 @media (max-width:760px) { .top { display:none; } .hud { height:120px; } .hud #orb { height:120px; width:120px; } .chat, .chat.full { min-height:30vh; } }
+
+/* P3 notification center */
+.bcount{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:#e5484d;color:#fff;font-style:normal;font-size:11px;text-align:center;margin-left:4px}
+#nc .nc{max-width:420px;width:92vw;overflow-y:auto}
+#ncList li{display:block;padding:8px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+#ncList li.unread b::before{content:"● ";color:#4aa3ff}
+#ncList small{opacity:.7}
+#ncList .nb{white-space:pre-wrap;font-size:13px;margin-top:3px;max-height:9em;overflow:hidden}

@@ -14,7 +14,7 @@
 <header class="mtop">
   <button id="mMenu" aria-label="Menu">☰</button>
   <div class="mlogo"><svg viewBox="0 0 60 40"><path d="M4 4h52l-6 8H36v24h-12V12H10z" fill="none" stroke="currentColor" stroke-width="3"/></svg><b>TITAN</b><small>AI ASSISTANT</small></div>
-  <button id="mBell" aria-label="Reminders">🔔<i id="mBellDot" hidden></i></button>
+  <button id="mBell" aria-label="Notifications">🔔<i id="mBellDot" hidden></i></button>
 </header>
 <div class="app">
 
@@ -29,6 +29,7 @@
       <a data-cmd="Aaj aur kal ki meetings batao">📅 Calendar</a>
       <a data-cmd="Meri ahem unread emails batao">✉️ Email</a>
       <a data-go="conn">🧠 Memory</a>
+      <a id="bellNav">🔔 Notifications <i id="bellCount" class="bcount" hidden></i></a>
       <a data-go="settings">⚙️ Settings</a>
     </nav>
     <section class="panel" id="notes">
@@ -138,6 +139,13 @@
         <button class="small" id="clear">New chat</button>
         <button class="small" id="logout">Logout</button>
       </div>
+      <h3 style="margin-top:14px">🔔 Notifications</h3>
+      <div class="set">
+        <button class="small" id="pushBtn">📱 Is device par push ON</button>
+        <label title="Sirf aap ke apne Gmail par, kisi aur ko nahi">Apne email par bhi <input type="checkbox" id="nEmail" style="width:auto"></label>
+        <label>WhatsApp par bhi <input type="checkbox" id="nWa" style="width:auto"></label>
+        <button class="small" id="nTest">Test notification</button>
+      </div>
       <h3 style="margin-top:14px">⏰ Automations <button class="small" id="autoRefresh" title="Refresh">↻</button></h3>
       <p class="hint" style="font-size:12px;opacity:.75;margin:4px 0">Titan se kahein: "har roz subah 8:30 meri tasks ka khulasa do"</p>
       <ul class="list" id="autoList"><li class="empty">Load ho raha hai...</li></ul>
@@ -172,6 +180,15 @@
   <a data-cmd="Aaj aur kal ki meetings batao"><i>📅</i>Calendar</a>
   <a data-go="settings"><i>⚙️</i>Settings</a>
 </nav>
+
+<!-- NOTIFICATION CENTER -->
+<div id="nc" class="drawer" hidden>
+  <nav class="dpanel nc">
+    <button id="ncClose" class="dclose" aria-label="Close">✕</button>
+    <h3>🔔 Notifications <button class="small" id="ncAll">Sab parh li</button></h3>
+    <ul class="list" id="ncList"></ul>
+  </nav>
+</div>
 
 <!-- LOGIN -->
 <div id="login" class="login" hidden>

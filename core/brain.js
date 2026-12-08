@@ -18,7 +18,7 @@ const LABEL = { gmail_search: "Emails dhoond raha hoon", gmail_read: "Email parh
 const toolLabel = n => LABEL[n] || (n.startsWith("officeflow_") ? "OfficeFlow check kar raha hoon" : n.replace(/_/g, " ") + " chala raha hoon");
 // Actions that change or send things need a real "yes" from the user in their latest message,
 // not just confirmed=true from the AI (protects against tricks hidden inside emails/web pages).
-const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance))$/;
+const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|notify_settings_set|officeflow_(create_task|update_task|create_meeting|attendance))$/;
 const YES = /(^|[^a-z])(haan|han|haa|ha|ji|jee|yes|yeah|yep|ok|okay|theek|thik|done|confirm|confirmed|zaroor|bilkul|kar\s*do|kardo|bhej\s*do|sure|go ahead)([^a-z]|$)|ہاں|ہا|جی|ٹھیک|کر دو|بھیج دو|ضرور|بالکل|हाँ|हां|जी|ठीक/i;
 async function runTool(name, input) {
   if (turn.channel === "scheduler" && (RISKY.test(name) || name.startsWith("automation_"))) {

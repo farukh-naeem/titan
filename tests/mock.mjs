@@ -89,13 +89,17 @@ globalThis.fetch = async (url, opts = {}) => {
       for (const id of body.ids) { const m = mails.find(x => x.id === id); if (m) m.labels = ["TRASH"]; } return J({}, 204); }
     if (p.endsWith("/trash")) { const id = p.split("/").slice(-2)[0]; const m = mails.find(x => x.id === id); if (m) m.labels = ["TRASH"]; return J({ id }); }
     if (/\/messages\/m\d+$/.test(p)) return J({ id: "m1", snippet: "hello", labelIds: ["UNREAD"], payload: { headers: [{ name: "From", value: "a@b.c" }, { name: "Subject", value: "Hi" }, { name: "Date", value: "today" }] } });
-    if (p.endsWith("/send")) return J({ id: "sent1" });
+    if (p.endsWith("/profile")) return J({ emailAddress: "owner@test.local" });
+    if (p.endsWith("/send")) { (MOCK.sent ||= []).push(Buffer.from(body.raw, "base64url").toString()); if (process.env.MOCK_SENT_FILE) fs.writeFileSync(process.env.MOCK_SENT_FILE, JSON.stringify(MOCK.sent)); return J({ id: "sent1" }); }
     if (p.endsWith("/drafts")) return J({ id: "d1" });
   }
   if (url.includes("googleapis.com/calendar")) {
     if (opts.method === "POST") { events.push(body); return J({ id: "e1", htmlLink: "http://cal" }); }
     return J({ items: events.map((e, i) => ({ id: "e" + i, summary: e.summary, start: e.start, end: e.end })) });
   }
+  if (url.startsWith("https://push.test/")) { (MOCK.push ||= []).push({ url, headers: opts.headers, len: opts.body?.length || 0 });
+    if (process.env.MOCK_PUSH_FILE) fs.writeFileSync(process.env.MOCK_PUSH_FILE, JSON.stringify(MOCK.push));
+    return new Response(null, { status: url.includes("/gone") ? 410 : 201 }); }
   if (url.includes("office.test")) {
     if (url.endsWith("/api/login")) return J({ token: "OT", user: { name: "Farukh" } });
     if (url.includes("/api/dashboard")) return J({ stats: { present: 5, tasks_open: 3 } });

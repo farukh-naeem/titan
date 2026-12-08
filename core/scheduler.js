@@ -11,7 +11,7 @@ import { audit } from "./audit.js";
 
 const OFF = 5 * 3600e3;                       // UTC+5
 const MAX_EXEC = 300, MIN_EVERY = 5;
-export const BLOCKED = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance)|automation_.*)$/;
+export const BLOCKED = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance)|notify_settings_set|automation_.*)$/;
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 let cfg = { chat: null, runTool: null, isBusy: () => false, deliver: null };
 export function configureScheduler(c) { cfg = { ...cfg, ...c }; }
@@ -123,7 +123,7 @@ export async function tick(source = "timer") {
       save(db);
       audit({ type: "job", name: "run", source, ok, ms, error: error || undefined });
       ran.push({ id: j.id, ok });
-      if (ok && j0.kind === "prompt" && j.deliver !== "none" && cfg.deliver && output) { try { await cfg.deliver(`⏰ ${j.name}\n${output}`); } catch (e) { console.error("job deliver:", e.message); } }
+      if (j.deliver !== "none" && cfg.deliver && (ok ? j0.kind === "prompt" && output : !retry)) { try { await cfg.deliver(ok ? `⏰ ${j.name}` : `⚠️ Automation fail: ${j.name}`, ok ? output : error); } catch (e) { console.error("job deliver:", e.message); } }
     }
   } finally { ticking = false; }
   return { ran };
@@ -136,7 +136,7 @@ export const automationTools = [
       name: { type: "string" }, prompt: { type: "string" }, tool: { type: "string" }, args: { type: "object" },
       schedule: { type: "object", description: "{type:'once', at:'2026-12-09T09:00:00+05:00'} | {type:'every', minutes:60} | {type:'daily', time:'08:30'} | {type:'weekly', day:'mon', time:'09:00'}",
         properties: { type: { type: "string", enum: ["once", "every", "daily", "weekly"] }, at: { type: "string" }, minutes: { type: "number" }, time: { type: "string" }, day: { type: "string", enum: DAYS } }, required: ["type"] },
-      deliver: { type: "string", enum: ["auto", "none"], description: "auto = send result to WhatsApp if connected" }, max_retries: { type: "number" } }, required: ["name", "schedule"] } },
+      deliver: { type: "string", enum: ["auto", "none"], description: "auto = notify the owner with the result (bell/push, and WhatsApp/email if on)" }, max_retries: { type: "number" } }, required: ["name", "schedule"] } },
   { name: "automation_list", description: "List scheduled automations with status and next run.", input_schema: { type: "object", properties: { include_cancelled: { type: "boolean" } } } },
   { name: "automation_pause", description: "Pause an automation by id.", input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
   { name: "automation_resume", description: "Resume a paused automation by id.", input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },

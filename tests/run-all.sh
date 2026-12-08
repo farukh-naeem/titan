@@ -12,6 +12,7 @@ start; run api.test.mjs; stop
 start; run abuse.test.mjs; stop
 start; run mcp.test.mjs; stop
 start; run free.test.mjs; stop
+NF=$(mktemp -d); export MOCK_SENT_FILE=$NF/sent.json MOCK_PUSH_FILE=$NF/push.json; start env SCHEDULER_TICK_MS=1000 REMINDER_TICK_MS=1000; run notify.test.mjs; stop; unset MOCK_SENT_FILE MOCK_PUSH_FILE
 SD=$(mktemp -d); export SCHED_DATA=$SD; start env DATA_DIR=$SD SCHEDULER_TICK_MS=1000; run sched.test.mjs; stop; unset SCHED_DATA
 # storage v2: migrate from an old v1 blob -> restart -> rollback -> redis down
 RF=$(mktemp); echo '{"titan:db":"{\"notes\":[{\"id\":\"n1\",\"text\":\"purana note v1\",\"tag\":\"\",\"created\":\"2026-01-01T00:00:00Z\"},{\"id\":\"n2\",\"text\":\"doosra note\",\"tag\":\"\",\"created\":\"2026-01-02T00:00:00Z\"}],\"tasks\":[{\"id\":\"old111\",\"title\":\"purana task\",\"done\":false,\"created\":\"2026-01-01T00:00:00Z\"}],\"reminders\":[{\"id\":\"rem001\",\"text\":\"r\",\"at\":\"2030-01-01T00:00:00Z\",\"fired\":false}],\"history\":[],\"meta\":{}}"}' > $RF

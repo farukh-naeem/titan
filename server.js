@@ -14,6 +14,8 @@ import { audit, auditList } from "./core/audit.js";
 import { storeStatus } from "./core/store.js";
 import { configureScheduler, tick, listJobs, history, createJob, setStatus } from "./core/scheduler.js";
 import crypto from "crypto";
+import { configureNotify, notify, list as notifList, markRead, settings as notifSettings, setSettings as setNotifSettings, subscribe, unsubscribe, vapid } from "./core/notify.js";
+import { emailSelf } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
 
@@ -81,6 +83,14 @@ app.get("/api/automations", (req, res) => res.json({ automations: listJobs(req.q
 app.post("/api/automations", (req, res) => { const r = createJob(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
 app.post("/api/automations/:id/:action", (req, res) => { if (!["pause", "resume", "cancel"].includes(req.params.action)) return res.status(404).json({ error: "action" }); const r = setStatus(req.params.id, req.params.action); res.status(r.error ? 400 : 200).json(r); });
 app.post("/api/automations-tick", async (req, res) => res.json(await tick("manual")));
+app.get("/api/notifications", (req, res) => res.json(notifList(req.query.unread === "1", req.query.limit)));
+app.post("/api/notifications/read", (req, res) => res.json(markRead(req.body?.all ? "all" : req.body?.ids || [])));
+app.get("/api/notify-settings", (req, res) => res.json(notifSettings()));
+app.post("/api/notify-settings", (req, res) => res.json(setNotifSettings(req.body || {})));
+app.post("/api/notify-test", async (req, res) => res.json(await notify({ title: "Test notification", body: "Titan ki notification theek chal rahi hai ✅", source: "test" })));
+app.get("/api/push/key", (req, res) => res.json({ publicKey: vapid().publicKey }));
+app.post("/api/push/subscribe", (req, res) => { const r = subscribe(req.body); res.status(r.error ? 400 : 200).json(r); });
+app.post("/api/push/unsubscribe", (req, res) => res.json(unsubscribe(String(req.body?.endpoint || ""))));
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
@@ -113,14 +123,15 @@ mountMcp(app, () => [...tools.filter(t => t.input_schema), internetTool], async 
   try { out = await runToolInner(name, input); return out; } finally { audit({ type: "tool", name, source: "mcp", ok: !out?.error, ms: Date.now() - t0, error: out?.error }); } });
 
 // When WhatsApp is set up, the server itself sends due reminders there (works even if app is closed)
+// P3: due reminders also go out as notifications (phone push / WhatsApp / own email, per settings), even if the app is closed.
+// "notified" is separate from "fired" so the open app still shows and speaks the reminder.
 setInterval(async () => {
-  if (!waReady()) return;
   const db = load(); const t = Date.now();
-  const due = db.reminders.filter(r => !r.fired && Date.parse(r.at) <= t);
+  const due = db.reminders.filter(r => !r.notified && Date.parse(r.at) <= t && Date.parse(r.at) > t - 6 * 3600e3);
   if (!due.length) return;
-  due.forEach(r => r.fired = true); save(db);
-  for (const r of due) { try { await waSend(process.env.WA_OWNER_NUMBER, "Reminder: " + r.text); } catch (e) { console.error("reminder send:", e.message); } }
-}, 30000);
+  due.forEach(r => r.notified = true); save(db);
+  for (const r of due) { try { await notify({ title: "⏰ Reminder", body: r.text, source: "reminder" }); } catch (e) { console.error("reminder notify:", e.message); } }
+}, +process.env.REMINDER_TICK_MS || 30000);
 
 app.get("/health", (req, res) => res.send("ok"));
 // Never show internal error details (file paths, stack) to the browser
@@ -155,6 +166,7 @@ app.post("/api/briefing", async (req, res) => {
 });
 
 configureScheduler({ chat, runTool: runToolInner, isBusy: () => !!turn.busy,
-  deliver: waReady() ? txt => waSend(process.env.WA_OWNER_NUMBER, txt) : null });
+  deliver: (title, body) => notify({ title, body, source: "automation" }) });
+configureNotify({ googleReady, emailSelf, waReady, waSend });
 setInterval(() => tick("timer").catch(e => console.error("scheduler:", e.message)), +process.env.SCHEDULER_TICK_MS || 60000);
 initStorage().then(() => app.listen(PORT, () => console.log(`Titan running on :${PORT}`)));

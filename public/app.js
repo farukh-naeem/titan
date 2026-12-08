@@ -119,7 +119,7 @@ async function refresh() {
     `<li><input type="checkbox" data-id="${t.id}" ${t.done ? "checked" : ""}><span class="${t.done ? "done" : ""}">${esc(t.title)}</span></li>`).join("") : `<li class="empty">Koi kaam nahi. + dabayein</li>`;
   $$("#taskList input").forEach(c => c.onchange = async () => { await api(`/api/tasks/${c.dataset.id}/toggle`, {}); refresh(); });
   $("#remList").innerHTML = d.reminders.length ? d.reminders.slice(0, 6).map(r => `<li><span class="dot"></span><b class="warn">${esc(fmtDT(r.at))}</b> ${esc(r.text)}</li>`).join("") : `<li class="empty">Koi reminder nahi</li>`;
-  const nr = d.reminders[0]; $("#sRem").innerHTML = (nr ? esc(fmtT(nr.at)) : "--") + " <em>Reminder</em>"; $("#mBellDot").hidden = !d.reminders.length; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
+  const nr = d.reminders[0]; $("#sRem").innerHTML = (nr ? esc(fmtT(nr.at)) : "--") + " <em>Reminder</em>"; $("#mBellDot").hidden = !d.reminders.length && !nUnread; $("#sRemTxt").textContent = nr ? nr.text.slice(0, 22) : "Koi nahi";
   $("#noteList").innerHTML = $("#noteList2").innerHTML = d.notes.length ? d.notes.slice(0, 6).map(n => `<li title="${esc(n.text)}">📄 ${esc(n.text.slice(0, 32))}</li>`).join("") : `<li class="empty">Koi note nahi</li>`;
   const g = d.google;
   if (g) {
@@ -312,7 +312,44 @@ $$("[data-go]").forEach(b => b.onclick = () => {
 $$(".drawer [data-cmd], .bnav [data-cmd]").forEach(b => b.addEventListener("click", closeDrawer));
 $("#mMenu").onclick = $("#mMore").onclick = () => $("#drawer").hidden = false;
 $("#dClose").onclick = closeDrawer; $("#drawer").onclick = e => { if (e.target.id === "drawer") closeDrawer(); };
-$("#mBell").onclick = () => document.querySelector(".right .panel:nth-child(2)").scrollIntoView({ behavior: "smooth" });
+// ---------- P3 notification center ----------
+var nUnread = 0;
+async function loadNotifs(render) {
+  let d; try { d = await api("/api/notifications?limit=50"); } catch { return; }
+  nUnread = d.unread; const bc = $("#bellCount"); if (bc) { bc.hidden = !nUnread; bc.textContent = nUnread; }
+  $("#mBellDot").hidden = !nUnread && $("#mBellDot").hidden;
+  if (nUnread) $("#mBellDot").hidden = false;
+  if (!render) return;
+  $("#ncList").innerHTML = d.notifications.length ? d.notifications.map(n => '<li class="' + (n.read ? "" : "unread") + '"><b>' + esc(n.title) + '</b> <small>' +
+    esc(new Date(n.created).toLocaleString()) + '</small>' + (n.body ? '<div class="nb">' + esc(n.body) + '</div>' : '') + '</li>').join("") : '<li class="empty">Koi notification nahi</li>';
+}
+async function openNC() { $("#nc").hidden = false; await loadNotifs(true); if (nUnread) { await api("/api/notifications/read", { all: true }); loadNotifs(false); } }
+$("#mBell").onclick = openNC; if ($("#bellNav")) $("#bellNav").onclick = openNC;
+$("#ncClose").onclick = () => $("#nc").hidden = true; $("#nc").onclick = e => { if (e.target.id === "nc") $("#nc").hidden = true; };
+$("#ncAll").onclick = async () => { await api("/api/notifications/read", { all: true }); loadNotifs(true); };
+setInterval(() => loadNotifs(!$("#nc").hidden), 30000);
+if (/bell=1/.test(location.search)) setTimeout(openNC, 800);
+
+// settings: channels + push on this device
+async function loadNSet() { try { const s = await api("/api/notify-settings"); $("#nEmail").checked = s.email; $("#nWa").checked = s.whatsapp;
+  $("#nEmail").disabled = !s.available.email; $("#nWa").disabled = !s.available.whatsapp; } catch {} }
+$("#nEmail").onchange = async () => { if ($("#nEmail").checked && !confirm("Titan notifications aap ke APNE Gmail par bhi bhejega (kisi aur ko nahi). ON karein?")) { $("#nEmail").checked = false; return; } await api("/api/notify-settings", { email: $("#nEmail").checked }); };
+$("#nWa").onchange = () => api("/api/notify-settings", { whatsapp: $("#nWa").checked });
+$("#nTest").onclick = async () => { const r = await api("/api/notify-test", {}); toastMsg("Bheji gayi: " + r.sent.join(", ")); loadNotifs(false); };
+function toastMsg(t) { if (typeof add === "function") add(t, "ai"); else alert(t); }
+const b64u = s => { const p = "=".repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+let swReg = null;
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").then(r => { swReg = r; return r.pushManager?.getSubscription(); }).then(s => { if (s) $("#pushBtn").textContent = "📱 Push is device par ON ✓"; }).catch(() => {});
+$("#pushBtn").onclick = async () => {
+  try {
+    if (!swReg || !("PushManager" in window)) return toastMsg("Ye browser push support nahi karta. iPhone par pehle Titan ko 'Add to Home Screen' karein, phir wahan se kholein.");
+    if (await Notification.requestPermission() !== "granted") return toastMsg("Notification ki ijazat nahi mili. Browser settings mein allow karein.");
+    const { publicKey } = await api("/api/push/key");
+    const sub = (await swReg.pushManager.getSubscription()) || await swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(publicKey) });
+    await api("/api/push/subscribe", sub.toJSON()); $("#pushBtn").textContent = "📱 Push is device par ON ✓"; toastMsg("Push ON ho gaya. Ab 'Test notification' dabayein.");
+  } catch (e) { toastMsg("Push ON nahi hua: " + e.message); }
+};
+loadNSet(); loadNotifs(false);
 async function quickNote() { const t = await askText("📝 Note likhein"); if (t?.trim()) { await api("/api/notes", { text: t.trim() }); refresh(); } }
 $("#qNote").onclick = quickNote; $("#addNote").onclick = quickNote; $("#addNote2").onclick = quickNote;
 $("#addTask").onclick = async () => { const t = await askText("✅ Naya kaam"); if (t?.trim()) { await api("/api/tasks", { title: t.trim() }); refresh(); } };

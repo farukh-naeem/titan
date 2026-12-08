@@ -192,3 +192,12 @@ export async function googleSummary() {
   } catch (e) { out.gmailError = e.message; }
   return out;
 }
+
+// P3: email to the owner's OWN Gmail address only (never anyone else). Used by notifications when the owner turned it on.
+let selfAddr = "";
+export async function emailSelf(subject, body) {
+  if (!selfAddr) selfAddr = (await g(`${GM}/profile`)).emailAddress || "";
+  if (!selfAddr) throw new Error("own email address unknown");
+  const d = await g(`${GM}/messages/send`, { method: "POST", body: JSON.stringify({ raw: rawEmail({ to: selfAddr, subject, body }) }) });
+  return { sent: true, id: d.id };
+}
