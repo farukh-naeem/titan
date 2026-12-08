@@ -102,6 +102,11 @@ globalThis.fetch = async (url, opts = {}) => {
   if (url.includes("oauth2.googleapis.com/token")) return J({ access_token: "AT", expires_in: 3600, refresh_token: "RT" });
   if (url.includes("gmail.googleapis.com")) {
     const u = new URL(url); const p = u.pathname;
+    if (p.endsWith("/messages") && /in:sent/.test(u.searchParams.get("q") || "")) return J({ messages: [{ id: "s1", threadId: "th1" }, { id: "s2", threadId: "th2" }, { id: "s3", threadId: "th1" }] });
+    if (/\/threads\/th\d$/.test(p)) { const H = (f, s, d) => ({ headers: [{ name: "From", value: f }, { name: "To", value: "x@y.z" }, { name: "Subject", value: s }, { name: "Date", value: d }] });
+      const b = t => ({ mimeType: "text/plain", body: { data: Buffer.from(t).toString("base64url") } });
+      if (p.endsWith("th1")) return J({ id: "th1", messages: [{ id: "a", labelIds: ["INBOX"], payload: { ...H("ali@client.pk", "Quotation chahiye", "Mon"), ...b("Please send quotation") } }, { id: "b", labelIds: ["SENT"], payload: { ...H("me", "Re: Quotation chahiye", "Tue"), ...b("Quotation attached, price 50,000") } }] });
+      return J({ id: "th2", messages: [{ id: "c", labelIds: ["SENT"], payload: { ...H("me", "Meeting?", "Mon") } }, { id: "d", labelIds: ["INBOX"], payload: { ...H("sara@x.pk", "Re: Meeting?", "Tue") } }] }); }
     if (p.endsWith("/messages") && (!opts.method || opts.method === "GET")) {
       const q = u.searchParams.get("q") || ""; const max = +u.searchParams.get("maxResults") || 100; const start = +(u.searchParams.get("pageToken") || 0);
       const all = mails.filter(m => matchQ(m, q)); const page = all.slice(start, start + max);

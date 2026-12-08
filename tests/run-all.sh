@@ -13,6 +13,7 @@ start; run abuse.test.mjs; stop
 start; run mcp.test.mjs; stop
 start; run free.test.mjs; stop
 start env RESEARCH_DAILY_MAX=4 MOCK_RESEARCH_DELAY_MS=400; MOCK_DNS=1 run research.test.mjs; stop
+start; run intel.test.mjs; stop
 start; run memory.test.mjs; stop
 start env MOCK_EMBED_FAIL=1; MOCK_EMBED_FAIL=1 run memory.test.mjs; stop
 NF=$(mktemp -d); export MOCK_SENT_FILE=$NF/sent.json MOCK_PUSH_FILE=$NF/push.json; start env SCHEDULER_TICK_MS=1000 REMINDER_TICK_MS=1000; run notify.test.mjs; stop; unset MOCK_SENT_FILE MOCK_PUSH_FILE

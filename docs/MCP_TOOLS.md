@@ -66,3 +66,14 @@ Item status: verified = item page opened by the server and its date + title foun
 | update_project_memory | write | New note (duplicate warning unless allow_duplicate) or edit/move by note_id |
 
 `search_notes` keeps its old output `{notes}` but now ranks by meaning when embeddings work. Embeddings: OpenAI text-embedding-3-small (256 dims) or Gemini embeddings in free mode; `EMBEDDINGS=off` disables them; any failure falls back to word search.
+
+## P6 intelligence tools (5, all read-only) + task upgrades
+| Tool | Notes |
+|---|---|
+| generate_daily_briefing | Tasks (overdue / today / important), today's reminders, calendar + conflicts, important unread, follow-ups, OfficeFlow mine vs team, tender deadlines in 14 days. Unconnected sources reported as errors. |
+| generate_weekly_summary | Last 7 days: tasks done/added/overdue, notes, automation runs/fails, research; next 7 days meetings + deadlines |
+| check_calendar_conflicts | Overlapping timed events in next N days (1–30) |
+| summarize_email_thread | Full thread (by thread_id or message_id) or `follow_ups=true` (my sent emails with no reply, 2–14 days old) |
+| analyze_business_opportunities | Open research items with deadlines, verified first then nearest deadline |
+
+Existing task tools keep names and output shapes, with additive fields: add_task (priority critical/high/medium/low/someday, due, repeat, depends_on, project), list_tasks (sorted; overdue/due_today/blocked_by; filters), complete_task (dependency check, `force`, repeating copy).

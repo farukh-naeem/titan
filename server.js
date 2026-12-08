@@ -16,6 +16,7 @@ import { configureScheduler, tick, listJobs, history, createJob, setStatus } fro
 import crypto from "crypto";
 import { configureNotify, notify, list as notifList, markRead, settings as notifSettings, setSettings as setNotifSettings, subscribe, unsubscribe, vapid } from "./core/notify.js";
 import { emailSelf } from "./google.js";
+import { completeTask, dailyBriefing, weeklySummary } from "./core/intel.js";
 import { createProject, getProject, searchMemory, related } from "./core/memory.js";
 import { createResearchJob, runResearchTool, getReport, searchHistory, TEMPLATES } from "./core/research.js";
 
@@ -77,7 +78,9 @@ app.get("/api/dashboard", async (req, res) => {
     status: { google: googleReady(), whatsapp: waReady(), officeflow: officeflowReady(), memory: REDIS_URL ? "permanent" : "temporary", brain: freeMode() ? (geminiReady() ? "gemini (free mode)" : "none") : API_KEY ? "claude" : openaiReady() ? "chatgpt" : geminiReady() ? "gemini" : "none", freeMode: freeMode() } });
 });
 app.post("/api/tasks", (req, res) => { const db = load(); const t = { id: id(), title: String(req.body.title || "").slice(0, 200), due: "", priority: "medium", done: false, created: now() }; if (!t.title) return res.status(400).json({ error: "title" }); db.tasks.push(t); save(db); res.json(t); });
-app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (t) t.done = !t.done; save(db); res.json({ ok: !!t }); });
+app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (!t) return res.json({ ok: false });
+  if (t.done) { t.done = false; delete t.completedAt; save(db); return res.json({ ok: true }); }
+  const r = completeTask(db, { id: t.id, force: true }); save(db); res.json(r); });
 app.post("/api/notes", (req, res) => { const db = load(); const n = { id: id(), text: String(req.body.text || "").slice(0, 2000), tag: "", created: now() }; if (!n.text) return res.status(400).json({ error: "text" }); db.notes.push(n); save(db); res.json(n); });
 
 app.get("/api/audit", async (req, res) => res.json({ events: await auditList(req.query.limit) }));
@@ -101,6 +104,7 @@ app.post("/api/research/:id/run", async (req, res) => { const r = await runResea
 app.get("/api/projects", (req, res) => res.json(getProject(req.query.p)));
 app.post("/api/projects", (req, res) => { const r = createProject(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
 app.get("/api/memory/search", async (req, res) => { const r = req.query.related ? await related(req.query.related) : await searchMemory(req.query.q, { project: req.query.project, limit: +req.query.limit || 15 }); res.status(r.error ? 404 : 200).json(r); });
+app.get("/api/briefing-data", async (req, res) => res.json(req.query.week ? await weeklySummary() : await dailyBriefing()));
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });

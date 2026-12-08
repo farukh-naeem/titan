@@ -5,7 +5,7 @@ const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c) fail++; };
 ok("initialize", (await (await call({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} })).json()).result?.serverInfo?.name === "titan");
 ok("notification -> 202", (await call({ jsonrpc: "2.0", method: "notifications/initialized" })).status === 202);
 const tl = (await (await call({ jsonrpc: "2.0", id: 2, method: "tools/list" })).json()).result.tools;
-ok(`47 tools listed (${tl.length})`, tl.length === 47);
+ok(`52 tools listed (${tl.length})`, tl.length === 52);
 ok("every tool has inputSchema + annotations", tl.every(t => t.inputSchema && t.annotations));
 const r = await (await call({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_tasks", arguments: {} } })).json();
 ok("tools/call works", Array.isArray(r.result?.content));

@@ -36,3 +36,8 @@ Voice assistant with ChatGPT/Gemini brain, Gmail, Calendar, OfficeFlow, WhatsApp
 ## 2.0-P5 Second Brain v2
 - core/memory.js: projects, embeddings per note (db.embs, model-tagged, re-made when text changes), hybrid meaning+word search, related notes, duplicate warning,
   research jobs can belong to a project. search_notes unchanged in shape. 4 tools. tests/memory.test.mjs (with and without embeddings) + free-mode Gemini check.
+
+## 2.0-P6 Intelligence
+- core/intel.js: 5 priorities (old values still valid), overdue/due-today, repeating tasks (also from the UI checkbox), dependencies, task projects.
+- Daily briefing, weekly summary, calendar conflicts, email thread + follow-up detection, business opportunities from research. No extra AI cost (facts only).
+- /api/briefing-data. google.js: gmailThread, gmailFollowups, gmail_read returns threadId. tests/intel.test.mjs.

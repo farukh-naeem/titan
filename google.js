@@ -111,7 +111,7 @@ export async function runGoogleTool(name, i) {
     }
     case "gmail_read": {
       const d = await g(`${GM}/messages/${encodeURIComponent(i.id)}?format=full`);
-      return { from: hdr(d, "from"), to: hdr(d, "to"), subject: hdr(d, "subject"), date: hdr(d, "date"), body: bodyText(d.payload).slice(0, 6000) };
+      return { threadId: d.threadId, from: hdr(d, "from"), to: hdr(d, "to"), subject: hdr(d, "subject"), date: hdr(d, "date"), body: bodyText(d.payload).slice(0, 6000) };
     }
     case "gmail_draft": {
       const d = await g(`${GM}/drafts`, { method: "POST", body: JSON.stringify({ message: { raw: rawEmail(i) } }) });
@@ -200,4 +200,24 @@ export async function emailSelf(subject, body) {
   if (!selfAddr) throw new Error("own email address unknown");
   const d = await g(`${GM}/messages/send`, { method: "POST", body: JSON.stringify({ raw: rawEmail({ to: selfAddr, subject, body }) }) });
   return { sent: true, id: d.id };
+}
+
+// P6: one email conversation (thread), oldest first, text trimmed — for summaries.
+export async function gmailThread(id) {
+  const d = await g(`${GM}/threads/${encodeURIComponent(id)}?format=full`);
+  return { id: d.id, messages: (d.messages || []).slice(-15).map(m => ({ id: m.id, from: hdr(m, "from"), to: hdr(m, "to"), date: hdr(m, "date"), subject: hdr(m, "subject"),
+    text: bodyText(m.payload).replace(/\n>.*$/gm, "").replace(/\s+/g, " ").slice(0, 1500), fromMe: (m.labelIds || []).includes("SENT") })) };
+}
+// P6: emails I sent 2..days ago whose conversation has no reply after mine (= may need a follow-up).
+export async function gmailFollowups(days = 14, max = 15) {
+  const list = await g(`${GM}/messages?` + new URLSearchParams({ q: `in:sent newer_than:${days}d older_than:2d`, maxResults: "40" }));
+  const seen = new Set(), out = [];
+  for (const m of list.messages || []) {
+    if (out.length >= max) break;
+    if (!m.threadId || seen.has(m.threadId)) continue; seen.add(m.threadId);
+    const t = await g(`${GM}/threads/${encodeURIComponent(m.threadId)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`);
+    const last = (t.messages || []).slice(-1)[0]; if (!last) continue;
+    if ((last.labelIds || []).includes("SENT")) out.push({ thread_id: t.id, to: hdr(last, "to"), subject: hdr(last, "subject"), sent: hdr(last, "date") });
+  }
+  return out;
 }

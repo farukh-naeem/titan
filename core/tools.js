@@ -10,6 +10,7 @@ import { automationTools, runAutomationTool } from "./scheduler.js";
 import { notifyTools, runNotifyTool } from "./notify.js";
 import { researchTools, runResearchTool } from "./research.js";
 import { memoryTools, runMemoryTool, searchMemory, indexNotes } from "./memory.js";
+import { intelTools, runIntelTool, addTask, listTasks, completeTask, PRIORITIES } from "./intel.js";
 
 // ---------- tools Titan can use ----------
 const tools = [
@@ -19,12 +20,13 @@ const tools = [
     input_schema: { type: "object", properties: { query: { type: "string" } } } },
   { name: "delete_note", description: "Delete a note by id.",
     input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
-  { name: "add_task", description: "Add a to-do task.",
-    input_schema: { type: "object", properties: { title: { type: "string" }, due: { type: "string", description: "ISO date or free text" }, priority: { type: "string", enum: ["low", "medium", "high"] } }, required: ["title"] } },
-  { name: "list_tasks", description: "List tasks.",
-    input_schema: { type: "object", properties: { include_done: { type: "boolean" } } } },
-  { name: "complete_task", description: "Mark a task done by id.",
-    input_schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  { name: "add_task", description: "Add a to-do task. Optional: due (YYYY-MM-DD or ISO datetime), priority (critical/high/medium/low/someday), repeat (daily/weekly/monthly/weekdays), depends_on (task ids that must be done first), project (Second Brain project).",
+    input_schema: { type: "object", properties: { title: { type: "string" }, due: { type: "string", description: "YYYY-MM-DD or ISO datetime (Pakistan time)" }, priority: { type: "string", enum: PRIORITIES },
+      repeat: { type: "string", enum: ["daily", "weekly", "monthly", "weekdays"] }, depends_on: { type: "array", items: { type: "string" } }, project: { type: "string" } }, required: ["title"] } },
+  { name: "list_tasks", description: "List tasks, sorted: overdue first, then priority, then due date. Each task shows overdue / due_today / blocked_by.",
+    input_schema: { type: "object", properties: { include_done: { type: "boolean" }, overdue_only: { type: "boolean" }, priority: { type: "string", enum: PRIORITIES }, project: { type: "string" } } } },
+  { name: "complete_task", description: "Mark a task done by id. Repeating tasks get their next copy automatically. Refused if tasks it depends on are still open (force=true to override, only if the user says so).",
+    input_schema: { type: "object", properties: { id: { type: "string" }, force: { type: "boolean" } }, required: ["id"] } },
   { name: "add_reminder", description: "Set a reminder. 'at' must be an ISO 8601 datetime with timezone offset.",
     input_schema: { type: "object", properties: { text: { type: "string" }, at: { type: "string" } }, required: ["text", "at"] } },
   { name: "list_reminders", description: "List upcoming reminders.",
@@ -36,7 +38,8 @@ const tools = [
   ...automationTools,
   ...notifyTools,
   ...researchTools,
-  ...memoryTools
+  ...memoryTools,
+  ...intelTools
 ];
 
 // For ChatGPT/Gemini brains (Claude has its own web_search)
@@ -49,6 +52,7 @@ async function runToolInner(name, input) {
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
   }
+  if (/^(generate_daily_briefing|generate_weekly_summary|check_calendar_conflicts|summarize_email_thread|analyze_business_opportunities)$/.test(name)) { try { return await runIntelTool(name, input); } catch (e) { return { error: e.message }; } }
   if (/^(create_project|search_project_memory|get_project_memory|update_project_memory)$/.test(name)) { try { return await runMemoryTool(name, input); } catch (e) { return { error: e.message }; } }
   // P5: search_notes now also understands meaning (same output shape as before; falls back to word search)
   if (name === "search_notes" && String(input.query || "").trim()) { try { const r = await searchMemory(input.query, { limit: 30 }); if (!r.error && r.notes.length) return { notes: r.notes }; } catch {} }
@@ -69,9 +73,9 @@ async function runToolInner(name, input) {
       const hits = db.notes.filter(n => !words.length || words.some(w => (n.text + " " + n.tag).toLowerCase().includes(w)));
       out = { notes: hits.slice(-30) }; break; }
     case "delete_note": { const b = db.notes.length; db.notes = db.notes.filter(n => n.id !== input.id); out = { deleted: b !== db.notes.length }; break; }
-    case "add_task": { const t = { id: id(), title: input.title, due: input.due || "", priority: input.priority || "medium", done: false, created: now() }; db.tasks.push(t); out = { added: t }; break; }
-    case "list_tasks": out = { tasks: db.tasks.filter(t => input.include_done || !t.done) }; break;
-    case "complete_task": { const t = db.tasks.find(t => t.id === input.id); if (t) t.done = true; out = { ok: !!t }; break; }
+    case "add_task": out = addTask(db, input); break;
+    case "list_tasks": out = listTasks(db, input); break;
+    case "complete_task": out = completeTask(db, input); break;
     case "add_reminder": {
       let at = String(input.at || "").trim();
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?$/.test(at)) at += "+05:00";   // no timezone given -> Pakistan time
