@@ -12,6 +12,17 @@ start; run api.test.mjs; stop
 start; run abuse.test.mjs; stop
 start; run mcp.test.mjs; stop
 start; run free.test.mjs; stop
+# storage v2: migrate from an old v1 blob -> restart -> rollback -> redis down
+RF=$(mktemp); echo '{"titan:db":"{\"notes\":[{\"id\":\"n1\",\"text\":\"purana note v1\",\"tag\":\"\",\"created\":\"2026-01-01T00:00:00Z\"},{\"id\":\"n2\",\"text\":\"doosra note\",\"tag\":\"\",\"created\":\"2026-01-02T00:00:00Z\"}],\"tasks\":[{\"id\":\"old111\",\"title\":\"purana task\",\"done\":false,\"created\":\"2026-01-01T00:00:00Z\"}],\"reminders\":[{\"id\":\"rem001\",\"text\":\"r\",\"at\":\"2030-01-01T00:00:00Z\",\"fired\":false}],\"history\":[],\"meta\":{}}"}' > $RF
+R="UPSTASH_REDIS_REST_URL=https://redis.test UPSTASH_REDIS_REST_TOKEN=t MOCK_REDIS_FILE=$RF"
+export MOCK_REDIS_FILE=$RF
+start env $R; STAGE=migrate run store.test.mjs; stop
+start env $R; STAGE=restart run store.test.mjs; stop
+start env $R STORE_V2=0; STAGE=rollback run store.test.mjs; stop
+python3 -c "import json,sys;d=json.load(open('$RF'));d['titan:v2:index']='{not json';json.dump(d,open('$RF','w'))"
+start env $R; STAGE=v2broken run store.test.mjs; stop
+start env $R MOCK_REDIS_DOWN=1; STAGE=down run store.test.mjs; stop
+unset MOCK_REDIS_FILE
 start env MOCK_OPENAI_FAIL=1 MOCK_NO_BATCH=1; run fallback.test.mjs; stop
 if node -e "require('playwright')" 2>/dev/null; then start; echo "== ui.test.cjs (desktop, iPhone, Android, 360px)"; out=$(node "$T/ui.test.cjs" 2>&1); code=$?; ui=$(echo "$out" | grep -v "ERR_TUNNEL\|503\|401\|off-screen\|NO UI ISSUES"); echo "${ui:-NO UI ISSUES}"; { [ $code != 0 ] || [ -n "$ui" ]; } && FAILED=1; stop; else echo "(playwright not installed: UI test skipped)"; fi
 echo; [ $FAILED = 0 ] && echo "ALL TESTS PASSED" || { echo "SOME TESTS FAILED"; exit 1; }

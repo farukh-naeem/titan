@@ -37,10 +37,38 @@ function brain(body) {
   if (/slow/.test(u)) return new Promise(r => setTimeout(() => r(say("der se")), 2500));
   return say("Main theek hoon.");
 }
+// Fake Upstash Redis (REST + /pipeline). Persists to MOCK_REDIS_FILE so restarts can be tested.
+import fs from "fs";
+const RF = process.env.MOCK_REDIS_FILE;
+const R = RF && fs.existsSync(RF) ? JSON.parse(fs.readFileSync(RF, "utf8")) : {};
+globalThis.MOCK_REDIS = R; let redisCalls = 0;
+function rcmd([c, k, ...a]) {
+  c = c.toUpperCase(); redisCalls++;
+  if (process.env.MOCK_REDIS_DOWN === "1") throw new Error("redis down");
+  switch (c) {
+    case "GET": return R[k] ?? null;
+    case "SET": R[k] = a[0]; return "OK";
+    case "DEL": { const had = k in R; delete R[k]; return had ? 1 : 0; }
+    case "HSET": { const h = R[k] ||= {}; let n = 0; for (let i = 0; i < a.length; i += 2) { if (!(a[i] in h)) n++; h[a[i]] = a[i + 1]; } return n; }
+    case "HDEL": { const h = R[k] || {}; let n = 0; for (const f of a) if (f in h) { delete h[f]; n++; } return n; }
+    case "HGETALL": return Object.entries(R[k] || {}).flat();
+    case "LPUSH": { const l = R[k] ||= []; l.unshift(...a); return l.length; }
+    case "LTRIM": { const l = R[k] || []; R[k] = l.slice(+a[0], +a[1] + 1); return "OK"; }
+    case "LRANGE": return (R[k] || []).slice(+a[0], +a[1] + 1);
+    default: throw new Error("mock redis: unsupported " + c);
+  }
+}
+const persist = () => { if (RF) fs.writeFileSync(RF, JSON.stringify(R)); };
 globalThis.fetch = async (url, opts = {}) => {
-  url = String(url); const body = opts.body && typeof opts.body === "string" && opts.body.startsWith("{") ? JSON.parse(opts.body) : opts.body;
+  url = String(url); const body = opts.body && typeof opts.body === "string" && /^[\[{]/.test(opts.body) ? JSON.parse(opts.body) : opts.body;
   MOCK.calls.push(url.split("?")[0]);
   if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) return realFetch(url, opts);
+  if (url.startsWith("https://redis.test")) {
+    try {
+      if (url.endsWith("/pipeline")) { const out = body.map(c => { try { return { result: rcmd(c) }; } catch (e) { return { error: e.message }; } }); persist(); return J(out); }
+      const result = rcmd(body); persist(); return J({ result });
+    } catch (e) { return J({ error: e.message }, 500); }
+  }
   if (url.includes("api.openai.com/v1/chat")) return MOCK.openaiFail ? J({ error: { message: "You exceeded your current quota" } }, 429) : brain(body);
   if (url.includes("api.openai.com/v1/audio/speech")) { MOCK.tts = body; return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]), { status: 200, headers: { "content-type": "audio/mpeg" } }); }
   if (url.includes("api.openai.com/v1/responses")) return J({ output: [{ type: "message", content: [{ type: "output_text", text: "Hadith: Sabr imaan ka aadha hai (source.com)" }] }] });

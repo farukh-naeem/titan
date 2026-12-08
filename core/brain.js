@@ -4,6 +4,7 @@ import { geminiChat, geminiReady } from "../gemini.js";
 import { load, save } from "./store.js";
 import { tools, internetTool, runToolInner } from "./tools.js";
 import { freeMode } from "./mode.js";
+import { audit } from "./audit.js";
 
 const API_KEY = process.env.ANTHROPIC_API_KEY;
 const MODEL = process.env.CLAUDE_MODEL || "claude-sonnet-5-5";
@@ -21,11 +22,11 @@ const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsap
 const YES = /(^|[^a-z])(haan|han|haa|ha|ji|jee|yes|yeah|yep|ok|okay|theek|thik|done|confirm|confirmed|zaroor|bilkul|kar\s*do|kardo|bhej\s*do|sure|go ahead)([^a-z]|$)|ہاں|ہا|جی|ٹھیک|کر دو|بھیج دو|ضرور|بالکل|हाँ|हां|जी|ठीक/i;
 async function runTool(name, input) {
   if (RISKY.test(name) && input?.confirmed && !YES.test(turn.userText || "")) {
-    turn.tools.push(`${name} blocked`);
+    turn.tools.push(`${name} blocked`); audit({ type: "tool", name, source: turn.channel, ok: false, error: "blocked: no user yes" });
     return { error: "User ne apne aakhri message mein haan nahi kaha. Pehle poori detail bata kar user se saaf haan lo, phir dobara chalao." };
   }
   turn.now = toolLabel(name); turn.done = turn.done || [];
-  const t0 = Date.now(); try { return await runToolInner(name, input); } finally { const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); turn.done.push(turn.now + " ✓"); turn.now = "Jawab tayyar kar raha hoon"; console.log(`tool ${name}: ${sec}s`); }
+  const t0 = Date.now(); let out; try { out = await runToolInner(name, input); return out; } finally { audit({ type: "tool", name, source: turn.channel, ok: !out?.error, ms: Date.now() - t0, error: out?.error }); const sec = +((Date.now() - t0) / 1000).toFixed(1); turn.tools.push(`${name} ${sec}s`); turn.done.push(turn.now + " ✓"); turn.now = "Jawab tayyar kar raha hoon"; console.log(`tool ${name}: ${sec}s`); }
 }
 
 const SYSTEM = () => `Tum "Titan" ho, user ke personal voice AI assistant aur second brain.
@@ -55,7 +56,7 @@ async function chat(userText, channel = "app") {
   try { return await chatInner(userText, channel); } finally { turn.busy = false; }
 }
 async function chatInner(userText, channel = "app") {
-  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true, userText };
+  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true, userText, channel };
   if ((!API_KEY || freeMode()) && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady() && !freeMode()) {

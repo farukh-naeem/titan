@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0-P1 (branch `titan-2.0`, not yet on production)
+- **Storage v2**: each note/task/reminder is its own Redis hash field; a save sends only changed records. One-time non-destructive migration from `titan:db` (+ backup copy). Dual-write keeps `titan:db` current, so `STORE_V2=0` is an instant rollback. Automatic fallback to v1 if v2 cannot be read. See `docs/DATABASE_SCHEMA.md`.
+- **Audit log** (`core/audit.js`): every tool call (app, WhatsApp, MCP), blocked action and login is recorded with source, status and duration — never arguments, message text or secrets. `GET /api/audit?limit=50` (login required).
+- `GET /api/system`: storage mode, last write, last error, free mode, uptime.
+- Tests: `tests/store.test.mjs` (migration, restart survival, rollback, v2-broken fallback, Redis down) with a fake Upstash that persists across restarts.
+
 ## 2.0-P0 (branch `titan-2.0`, not yet on production)
 No change to how Titan works for the user except the new Free mode switch.
 - Code split into modules: `core/store.js` (storage), `core/tools.js` (built-in tools + tool list), `core/brain.js` (AI loop, approval guard, progress), `core/auth.js` (login/sessions), `core/mode.js` (free mode). All routes, tool names, schemas and data format unchanged.

@@ -10,6 +10,8 @@ import { tools, internetTool, runToolInner } from "./core/tools.js";
 import { chat, turn, API_KEY } from "./core/brain.js";
 import { mountAuth, authed } from "./core/auth.js";
 import { freeMode, setFreeMode } from "./core/mode.js";
+import { audit, auditList } from "./core/audit.js";
+import { storeStatus } from "./core/store.js";
 
 const PORT = process.env.PORT || 3000;
 
@@ -67,6 +69,8 @@ app.post("/api/tasks", (req, res) => { const db = load(); const t = { id: id(), 
 app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = db.tasks.find(t => t.id === req.params.id); if (t) t.done = !t.done; save(db); res.json({ ok: !!t }); });
 app.post("/api/notes", (req, res) => { const db = load(); const n = { id: id(), text: String(req.body.text || "").slice(0, 2000), tag: "", created: now() }; if (!n.text) return res.status(400).json({ error: "text" }); db.notes.push(n); save(db); res.json(n); });
 
+app.get("/api/audit", async (req, res) => res.json({ events: await auditList(req.query.limit) }));
+app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
 
@@ -94,7 +98,8 @@ app.get("/api/mcp-url", (req, res) => {
 app.get("/api/status", (req, res) => res.json({ google: googleReady(), whatsapp: waReady() }));
 mountWhatsApp(app, chat);
 // ChatGPT connector (MCP). ChatGPT itself asks the user before write actions, so the in-app "haan" check is not used here.
-mountMcp(app, () => [...tools.filter(t => t.input_schema), internetTool], (name, input) => { turn.tools = turn.tools || []; return runToolInner(name, input); });
+mountMcp(app, () => [...tools.filter(t => t.input_schema), internetTool], async (name, input) => { const t0 = Date.now(); let out;
+  try { out = await runToolInner(name, input); return out; } finally { audit({ type: "tool", name, source: "mcp", ok: !out?.error, ms: Date.now() - t0, error: out?.error }); } });
 
 // When WhatsApp is set up, the server itself sends due reminders there (works even if app is closed)
 setInterval(async () => {
