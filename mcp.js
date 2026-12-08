@@ -3,8 +3,8 @@
 import crypto from "crypto";
 
 const SECRET = process.env.MCP_SECRET || "";
-const READ_ONLY = /^(search_notes|list_tasks|list_reminders|gmail_search|gmail_read|gmail_count|calendar_list|internet_search|officeflow_(overview|tasks|my_day|meetings))$/;
-const DESTRUCTIVE = /^(gmail_trash|gmail_bulk_trash|calendar_delete|delete_note)$/;
+const READ_ONLY = /^(search_notes|list_tasks|list_reminders|gmail_search|gmail_read|gmail_count|calendar_list|internet_search|automation_list|automation_history|officeflow_(overview|tasks|my_day|meetings))$/;
+const DESTRUCTIVE = /^(gmail_trash|gmail_bulk_trash|calendar_delete|delete_note|automation_cancel)$/;
 
 export function mountMcp(app, getTools, runTool) {
   const ok = p => SECRET.length >= 16 && p.length === SECRET.length && crypto.timingSafeEqual(Buffer.from(p), Buffer.from(SECRET));

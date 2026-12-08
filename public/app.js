@@ -90,9 +90,29 @@ function askText(title, value = "") {
 const fmtT = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); };
 const fmtDT = iso => { const d = new Date(iso); if (isNaN(d)) return iso; const today = d.toDateString() === new Date().toDateString(); return (today ? "" : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }) + " ") + fmtT(iso); };
 
+// ---------- automations (P2) ----------
+const AST = { active: "chalu", paused: "ruki hui", done: "mukammal", cancelled: "khatam" };
+async function loadAutos() {
+  const el = $("#autoList"); if (!el) return;
+  let d; try { d = await api("/api/automations?limit=50"); } catch { el.innerHTML = '<li class="empty">Load nahi hua</li>'; return; }
+  const last = id => d.runs.find(r => r.jobId === id);
+  el.innerHTML = d.automations.length ? d.automations.map(a => { const r = last(a.id);
+    return '<li style="display:block"><b>' + esc(a.name) + '</b> <small>(' + esc(AST[a.status] || a.status) + ')</small><br>' +
+      '<small>Agla: ' + esc(a.next_run) + (r ? ' · Pichla: ' + (r.ok ? "✓" : "✗") : '') + '</small><br>' +
+      (a.status === "active" ? '<button class="small" data-a="pause" data-id="' + esc(a.id) + '">Rokein</button> ' : '') +
+      (a.status === "paused" ? '<button class="small" data-a="resume" data-id="' + esc(a.id) + '">Chalayein</button> ' : '') +
+      (a.status !== "done" ? '<button class="small" data-a="cancel" data-id="' + esc(a.id) + '">Khatam</button>' : '') + '</li>'; }).join("")
+    : '<li class="empty">Abhi koi automation nahi</li>';
+  $$("#autoList [data-a]").forEach(b => b.onclick = async () => {
+    if (b.dataset.a === "cancel" && !confirm("Ye automation hamesha ke liye band karein?")) return;
+    await api("/api/automations/" + b.dataset.id + "/" + b.dataset.a, {}); loadAutos(); });
+}
+if ($("#autoRefresh")) $("#autoRefresh").onclick = loadAutos;
+
 // ---------- dashboard ----------
 async function refresh() {
   let d; try { d = await api("/api/dashboard"); } catch { return; }
+  loadAutos();
   const pend = d.tasks.filter(t => !t.done);
   $("#sTask").innerHTML = pend.length + " <em>Tasks</em>"; $("#taskCount").textContent = `(${pend.length})`;
   $("#taskList").innerHTML = d.tasks.length ? [...pend, ...d.tasks.filter(t => t.done).slice(-3)].slice(0, 8).map(t =>

@@ -6,6 +6,7 @@ import { openaiReady, openaiSearch } from "../openai.js";
 import { geminiSearch } from "../gemini.js";
 import { load, save, id, now } from "./store.js";
 import { freeMode } from "./mode.js";
+import { automationTools, runAutomationTool } from "./scheduler.js";
 
 // ---------- tools Titan can use ----------
 const tools = [
@@ -28,7 +29,8 @@ const tools = [
   { type: "web_search_20250305", name: "web_search", max_uses: 3 },
   ...googleTools,
   ...waTools,
-  ...officeflowTools
+  ...officeflowTools,
+  ...automationTools
 ];
 
 // For ChatGPT/Gemini brains (Claude has its own web_search)
@@ -41,6 +43,7 @@ async function runToolInner(name, input) {
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
   }
+  if (name.startsWith("automation_")) { try { return runAutomationTool(name, input); } catch (e) { return { error: e.message }; } }
   const db = load();
   let out;
   if (name === "internet_search") {

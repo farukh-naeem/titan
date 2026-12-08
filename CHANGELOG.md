@@ -16,3 +16,11 @@ No change to how Titan works for the user except the new Free mode switch.
 
 ## 1.x (main, live)
 Voice assistant with ChatGPT/Gemini brain, Gmail, Calendar, OfficeFlow, WhatsApp (not configured), MCP connector, security fixes from the 3 test rounds.
+
+## 2.0-P2 Scheduler
+- core/scheduler.js: persistent jobs (db.jobs) + run history (db.executions, last 300), once/every/daily/weekly in PKT.
+- Idempotent runs (Redis SET NX lock per job slot, memory fallback), retries with 2/4/8 min backoff, pause/resume/cancel.
+- Jobs never run risky actions; prompt jobs run with channel "scheduler" which blocks risky + automation_* tools and does not write chat history.
+- Runs every 60 s inside the server, plus external `/cron/tick/<CRON_SECRET or MCP_SECRET>` for cron-job.org.
+- API: GET/POST /api/automations, POST /api/automations/:id/(pause|resume|cancel). Settings panel shows automations.
+- 6 MCP/AI tools. Tests: tests/sched.test.mjs (38 checks).

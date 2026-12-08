@@ -47,7 +47,7 @@ function rcmd([c, k, ...a]) {
   if (process.env.MOCK_REDIS_DOWN === "1") throw new Error("redis down");
   switch (c) {
     case "GET": return R[k] ?? null;
-    case "SET": R[k] = a[0]; return "OK";
+    case "SET": if (a.map(x => String(x).toUpperCase()).includes("NX") && k in R) return null; R[k] = a[0]; return "OK";
     case "DEL": { const had = k in R; delete R[k]; return had ? 1 : 0; }
     case "HSET": { const h = R[k] ||= {}; let n = 0; for (let i = 0; i < a.length; i += 2) { if (!(a[i] in h)) n++; h[a[i]] = a[i + 1]; } return n; }
     case "HDEL": { const h = R[k] || {}; let n = 0; for (const f of a) if (f in h) { delete h[f]; n++; } return n; }

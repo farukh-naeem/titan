@@ -36,3 +36,13 @@ Output: one text item containing JSON. On failure the JSON has `error` and MCP s
 | `officeflow_create_meeting` | sensitive | Schedule an OfficeFlow meeting. date YYYY-MM-DD, startTime HH:MM (24h). Confirm details with the user first, then confirmed=true. | `title*`: string, `date*`: string, `startTime`: string, `durationMinutes`: integer, `people`: array, `agenda`: string, `confirmed*`: boolean |
 | `officeflow_attendance` | sensitive | Check me in or out in OfficeFlow attendance. action: check-in or check-out. Confirm first. | `action*`: check-in/check-out, `confirmed*`: boolean |
 | `internet_search` | read | Search the live internet for any general knowledge, news, religion (hadith/Quran), prices, weather, facts. Returns a summary with sources. | `query*`: string |
+
+## P2 automation tools (6)
+| Tool | Class | Notes |
+|---|---|---|
+| automation_create | write | Creates a scheduled job (once / every N≥5 min / daily / weekly, Pakistan time). Risky tools (send/delete/WhatsApp/OfficeFlow changes) and automation_* cannot be scheduled. |
+| automation_list | read-only | Jobs with status and next run |
+| automation_pause | write | |
+| automation_resume | write | |
+| automation_cancel | destructive (hint) | Stops for good; history kept |
+| automation_history | read-only | Last runs: ok/fail, time, output (first 1500 chars) |

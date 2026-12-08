@@ -42,7 +42,7 @@ async function pipeline(cmds) {
 
 // A "collection" = array whose items all have a string id (notes, tasks, reminders, future: projects, jobs...)
 const isColl = v => Array.isArray(v) && v.length > 0 && v.every(x => x && typeof x === "object" && typeof x.id === "string");
-const isCollName = (name, v) => isColl(v) || (Array.isArray(v) && ["notes", "tasks", "reminders"].includes(name));
+const isCollName = (name, v) => isColl(v) || (Array.isArray(v) && ["notes", "tasks", "reminders", "jobs", "executions"].includes(name));
 
 function snapshot(db) {
   const s = {};

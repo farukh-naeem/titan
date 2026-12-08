@@ -12,6 +12,8 @@ import { mountAuth, authed } from "./core/auth.js";
 import { freeMode, setFreeMode } from "./core/mode.js";
 import { audit, auditList } from "./core/audit.js";
 import { storeStatus } from "./core/store.js";
+import { configureScheduler, tick, listJobs, history, createJob, setStatus } from "./core/scheduler.js";
+import crypto from "crypto";
 
 const PORT = process.env.PORT || 3000;
 
@@ -19,6 +21,11 @@ const PORT = process.env.PORT || 3000;
 const app = express();
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.static("public"));
+
+// External cron (cron-job.org) can wake Titan and run due automations: GET/POST /cron/tick/<CRON_SECRET or MCP_SECRET>
+const CRON_KEY = process.env.CRON_SECRET || process.env.MCP_SECRET || "";
+const cronOk = k => CRON_KEY.length >= 16 && String(k).length === CRON_KEY.length && crypto.timingSafeEqual(Buffer.from(String(k)), Buffer.from(CRON_KEY));
+app.all("/cron/tick/:key", async (req, res) => { if (!cronOk(req.params.key)) return res.status(404).json({ error: "not found" }); res.json(await tick("cron")); });
 
 mountAuth(app);
 
@@ -70,6 +77,10 @@ app.post("/api/tasks/:id/toggle", (req, res) => { const db = load(); const t = d
 app.post("/api/notes", (req, res) => { const db = load(); const n = { id: id(), text: String(req.body.text || "").slice(0, 2000), tag: "", created: now() }; if (!n.text) return res.status(400).json({ error: "text" }); db.notes.push(n); save(db); res.json(n); });
 
 app.get("/api/audit", async (req, res) => res.json({ events: await auditList(req.query.limit) }));
+app.get("/api/automations", (req, res) => res.json({ automations: listJobs(req.query.all === "1"), runs: history(req.query.id, req.query.limit) }));
+app.post("/api/automations", (req, res) => { const r = createJob(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
+app.post("/api/automations/:id/:action", (req, res) => { if (!["pause", "resume", "cancel"].includes(req.params.action)) return res.status(404).json({ error: "action" }); const r = setStatus(req.params.id, req.params.action); res.status(r.error ? 400 : 200).json(r); });
+app.post("/api/automations-tick", async (req, res) => res.json(await tick("manual")));
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
@@ -143,4 +154,7 @@ app.post("/api/briefing", async (req, res) => {
   try { await sendBriefing(); res.json({ ok: true }); } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+configureScheduler({ chat, runTool: runToolInner, isBusy: () => !!turn.busy,
+  deliver: waReady() ? txt => waSend(process.env.WA_OWNER_NUMBER, txt) : null });
+setInterval(() => tick("timer").catch(e => console.error("scheduler:", e.message)), +process.env.SCHEDULER_TICK_MS || 60000);
 initStorage().then(() => app.listen(PORT, () => console.log(`Titan running on :${PORT}`)));

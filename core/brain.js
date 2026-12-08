@@ -21,6 +21,10 @@ const toolLabel = n => LABEL[n] || (n.startsWith("officeflow_") ? "OfficeFlow ch
 const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance))$/;
 const YES = /(^|[^a-z])(haan|han|haa|ha|ji|jee|yes|yeah|yep|ok|okay|theek|thik|done|confirm|confirmed|zaroor|bilkul|kar\s*do|kardo|bhej\s*do|sure|go ahead)([^a-z]|$)|ہاں|ہا|جی|ٹھیک|کر دو|بھیج دو|ضرور|بالکل|हाँ|हां|जी|ठीक/i;
 async function runTool(name, input) {
+  if (turn.channel === "scheduler" && (RISKY.test(name) || name.startsWith("automation_"))) {
+    turn.tools.push(`${name} blocked`); audit({ type: "tool", name, source: "scheduler", ok: false, error: "blocked in automation" });
+    return { error: "Automation ke andar ye kaam mana hai (bhejna/mitana/nayi automation). Sirf maloomat jama karo aur khulasa do." };
+  }
   if (RISKY.test(name) && input?.confirmed && !YES.test(turn.userText || "")) {
     turn.tools.push(`${name} blocked`); audit({ type: "tool", name, source: turn.channel, ok: false, error: "blocked: no user yes" });
     return { error: "User ne apne aakhri message mein haan nahi kaha. Pehle poori detail bata kar user se saaf haan lo, phir dobara chalao." };
@@ -64,6 +68,7 @@ async function chatInner(userText, channel = "app") {
       catch (e) { if (!geminiReady()) throw e; turn.fail = e.message.slice(0, 120); console.error("OpenAI failed, using Gemini:", e.message); }
     }
     if (reply === undefined) { reply = await geminiChat(db.history.slice(-20), userText, SYSTEM(), [...tools, internetTool], runTool); turn.brain = "Gemini"; }
+    if (channel === "scheduler") return reply;
     const d = load();
     d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
     save(d);
@@ -76,6 +81,7 @@ async function chatInner(userText, channel = "app") {
     const uses = res.content.filter(b => b.type === "tool_use");
     if (res.stop_reason !== "tool_use" || !uses.length) {
       const reply = res.content.filter(b => b.type === "text").map(b => b.text).join(" ").trim();
+      if (channel === "scheduler") return reply;
       const d = load();
       d.history = [...d.history, { role: "user", content: userText }, { role: "assistant", content: reply || "..." }].slice(-20);
       save(d);
