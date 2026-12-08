@@ -4,7 +4,7 @@
   "description": "Titan - personal voice AI assistant (cloud)",
   "main": "server.js",
   "type": "module",
-  "scripts": { "start": "node server.js" },
+  "scripts": { "start": "node server.js", "test": "bash tests/run-all.sh" },
   "engines": { "node": ">=18" },
   "dependencies": { "express": "^4.21.0" }
 }

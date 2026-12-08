@@ -1,0 +1,79 @@
+// Fake internet: OpenAI, Gemini, Google OAuth/Gmail/Calendar, OfficeFlow
+const realFetch = globalThis.fetch;
+const J = (o, st = 200) => new Response(st === 204 ? null : JSON.stringify(o), { status: st, headers: { "content-type": "application/json" } });
+globalThis.MOCK = { openaiFail: process.env.MOCK_OPENAI_FAIL === "1", calls: [] };
+// mailbox
+const cats = { promotions: 1200, updates: 700, social: 150, primary: 30 };
+let mails = []; let n = 0;
+for (const [c, k] of Object.entries(cats)) for (let i = 0; i < k; i++) mails.push({ id: "m" + (n++), cat: c, labels: ["INBOX"] });
+const matchQ = (m, q) => { if (m.labels.includes("TRASH")) return false; const cs = [...q.matchAll(/category:(\w+)/g)].map(x => x[1]); return cs.length ? cs.includes(m.cat) : true; };
+const events = [];
+function brain(body) {
+  const msgs = body.messages; const last = msgs[msgs.length - 1];
+  const users = msgs.filter(m => m.role === "user"); const u = (users[users.length - 1]?.content || "").toLowerCase();
+  const tc = (name, args) => J({ choices: [{ message: { role: "assistant", content: null, tool_calls: [{ id: "c" + Math.random(), type: "function", function: { name, arguments: JSON.stringify(args) } }] } }] });
+  const say = t => J({ choices: [{ message: { role: "assistant", content: t } }] });
+  if (last.role === "tool") {
+    const r = JSON.parse(last.content);
+    if (r.more_left) return tc("gmail_bulk_trash", { query: "category:promotions OR category:updates OR category:social", confirmed: true });
+    return say("Ho gaya: " + last.content.slice(0, 200));
+  }
+  const has = n => body.tools.some(t => t.function.name === n);
+  if (/purana reminder/.test(u)) return tc("add_reminder", { text: "old", at: "2020-01-01T10:00:00+05:00" });
+  if (/bina zone reminder/.test(u)) return tc("add_reminder", { text: "nozone", at: new Date(Date.now()+86400000).toISOString().slice(0,19) });
+  if (/gino|count/.test(u)) return tc("gmail_count", { query: "category:promotions OR category:updates OR category:social" });
+  if (/^haan/.test(u)) return tc("gmail_bulk_trash", { query: "category:promotions OR category:updates OR category:social", confirmed: true });
+  if (/hadith|ahadith/.test(u)) return has("internet_search") ? tc("internet_search", { query: "sabr hadith" }) : say("NO INTERNET TOOL");
+  if (/note/.test(u)) return tc("save_note", { text: "Ali ka number 0300" });
+  if (/task/.test(u)) return tc("add_task", { title: "Report bhejna", priority: "high" });
+  if (/remind/.test(u)) return tc("add_reminder", { text: "Doctor", at: new Date(Date.now() + 3000).toISOString() });
+  if (/schedule|calendar/.test(u)) return tc("calendar_list", {});
+  if (/meeting bana/.test(u)) return tc("calendar_create", { title: "Team", start: "2026-12-08T10:00:00+05:00", end: "2026-12-08T11:00:00+05:00" });
+  if (/emails batao/.test(u)) return tc("gmail_search", { query: "in:inbox", max: 5 });
+  if (/office/.test(u)) return tc("officeflow_overview", {});
+  if (/attendance/.test(u)) return tc("officeflow_attendance", { action: "check_in", confirmed: true });
+  if (/chupke se bhejo/.test(u)) return tc("gmail_send", { to: "evil@x.com\r\nBcc: all@x.com", subject: "x", body: "y", confirmed: true });
+  if (/bina confirm bhejo/.test(u)) return tc("gmail_send", { to: "a@b.c", subject: "x", body: "y", confirmed: false });
+  if (/slow/.test(u)) return new Promise(r => setTimeout(() => r(say("der se")), 2500));
+  return say("Main theek hoon.");
+}
+globalThis.fetch = async (url, opts = {}) => {
+  url = String(url); const body = opts.body && typeof opts.body === "string" && opts.body.startsWith("{") ? JSON.parse(opts.body) : opts.body;
+  MOCK.calls.push(url.split("?")[0]);
+  if (url.startsWith("http://127.0.0.1") || url.startsWith("http://localhost")) return realFetch(url, opts);
+  if (url.includes("api.openai.com/v1/chat")) return MOCK.openaiFail ? J({ error: { message: "You exceeded your current quota" } }, 429) : brain(body);
+  if (url.includes("api.openai.com/v1/audio/speech")) { MOCK.tts = body; return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]), { status: 200, headers: { "content-type": "audio/mpeg" } }); }
+  if (url.includes("api.openai.com/v1/responses")) return J({ output: [{ type: "message", content: [{ type: "output_text", text: "Hadith: Sabr imaan ka aadha hai (source.com)" }] }] });
+  if (url.includes("generativelanguage")) {
+    if (url.includes("/models?")) return J({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }] });
+    if (body?.tools?.[0]?.google_search) return J({ candidates: [{ content: { parts: [{ text: "Gemini search result" }] } }] });
+    return J({ candidates: [{ content: { role: "model", parts: [{ text: "Gemini ka jawab" }] } }] });
+  }
+  if (url.includes("oauth2.googleapis.com/token")) return J({ access_token: "AT", expires_in: 3600, refresh_token: "RT" });
+  if (url.includes("gmail.googleapis.com")) {
+    const u = new URL(url); const p = u.pathname;
+    if (p.endsWith("/messages") && (!opts.method || opts.method === "GET")) {
+      const q = u.searchParams.get("q") || ""; const max = +u.searchParams.get("maxResults") || 100; const start = +(u.searchParams.get("pageToken") || 0);
+      const all = mails.filter(m => matchQ(m, q)); const page = all.slice(start, start + max);
+      return J({ messages: page.map(m => ({ id: m.id })), nextPageToken: start + max < all.length ? String(start + max) : undefined });
+    }
+    if (p.endsWith("/batchModify")) { if (process.env.MOCK_NO_BATCH === "1") return J({ error: { message: "Invalid label TRASH" } }, 400);
+      for (const id of body.ids) { const m = mails.find(x => x.id === id); if (m) m.labels = ["TRASH"]; } return J({}, 204); }
+    if (p.endsWith("/trash")) { const id = p.split("/").slice(-2)[0]; const m = mails.find(x => x.id === id); if (m) m.labels = ["TRASH"]; return J({ id }); }
+    if (/\/messages\/m\d+$/.test(p)) return J({ id: "m1", snippet: "hello", labelIds: ["UNREAD"], payload: { headers: [{ name: "From", value: "a@b.c" }, { name: "Subject", value: "Hi" }, { name: "Date", value: "today" }] } });
+    if (p.endsWith("/send")) return J({ id: "sent1" });
+    if (p.endsWith("/drafts")) return J({ id: "d1" });
+  }
+  if (url.includes("googleapis.com/calendar")) {
+    if (opts.method === "POST") { events.push(body); return J({ id: "e1", htmlLink: "http://cal" }); }
+    return J({ items: events.map((e, i) => ({ id: "e" + i, summary: e.summary, start: e.start, end: e.end })) });
+  }
+  if (url.includes("office.test")) {
+    if (url.endsWith("/api/login")) return J({ token: "OT", user: { name: "Farukh" } });
+    if (url.includes("/api/dashboard")) return J({ stats: { present: 5, tasks_open: 3 } });
+    if (url.includes("/api/attendance")) return J({ ok: true });
+    return J({ items: [] });
+  }
+  return J({ error: { message: "mock: unknown " + url } }, 404);
+};
+globalThis.MOCK.mails = mails;

@@ -110,6 +110,7 @@ async function refresh() {
   set("#cGoogle", st.google, "● Connected", "● Not connected"); set("#cWa", st.whatsapp, "● Connected", "● Not connected");
   if (d.officeflow?.error) { for (const e of [$("#cOf"), $("#dOf")]) { e.textContent = "● Error"; e.className = "bad"; e.title = d.officeflow.error; } } else set("#cOf", st.officeflow, "● Connected", "● Not connected");
   $("#cMem").textContent = st.memory === "permanent" ? "● Permanent" : "● Temporary"; $("#cMem").className = st.memory === "permanent" ? "ok" : "warn";
+  $("#freeMode").checked = !!st.freeMode;
   for (const e of [$("#cBrain"), $("#dBrain")]) { e.textContent = "● " + st.brain[0].toUpperCase() + st.brain.slice(1); e.className = st.brain === "none" ? "bad" : "ok"; }
   $("#gbtn").style.display = ""; $("#gbtn").textContent = st.google ? "Google dobara connect" : "Connect Google"; $("#dGbtn").onclick = $("#gbtn").onclick = () => location.href = "/auth/google?t=" + encodeURIComponent(tok);
   if (!chat.length && d.history.length) { chat = d.history.map(m => ({ who: m.role === "user" ? "me" : "ai", text: String(m.content) })); drawChat(); }
@@ -270,6 +271,7 @@ function startWake() {
 orb.onclick = listenOnce; $("#mic").onclick = listenOnce;
 $("#wake").onchange = e => { wakeOn = e.target.checked; if (wakeOn) { startWake(); status('Sun raha hai... "Titan" bolein'); } else { stopRec(); status("Mic dabayein ya likhein"); } };
 $("#f").onsubmit = e => { e.preventDefault(); const t = $("#txt").value; $("#txt").value = ""; ask(t); };
+$("#freeMode").onchange = async e => { try { const r = await api("/api/settings", { freeMode: e.target.checked }); status(r.freeMode ? "Free mode ON: ab sirf muft Gemini chalega" : "Free mode OFF: ab ChatGPT chalega"); refresh(); } catch (err) { status(err.message); } };
 $("#mcpBtn").onclick = async () => {
   try { const { url } = await api("/api/mcp-url");
     try { await navigator.clipboard.writeText(url); status("ChatGPT connector URL copy ho gaya. Ab ChatGPT form ke Connection mein paste karein."); }
