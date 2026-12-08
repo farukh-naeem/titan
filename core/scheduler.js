@@ -11,7 +11,7 @@ import { audit } from "./audit.js";
 
 const OFF = 5 * 3600e3;                       // UTC+5
 const MAX_EXEC = 300, MIN_EVERY = 5;
-export const BLOCKED = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance)|notify_settings_set|automation_.*)$/;
+export const BLOCKED = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|officeflow_(create_task|update_task|create_meeting|attendance)|notify_settings_set|create_research_job|automation_.*)$/;
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 let cfg = { chat: null, runTool: null, isBusy: () => false, deliver: null };
 export function configureScheduler(c) { cfg = { ...cfg, ...c }; }

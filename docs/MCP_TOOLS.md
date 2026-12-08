@@ -46,3 +46,13 @@ Output: one text item containing JSON. On failure the JSON has `error` and MCP s
 | automation_resume | write | |
 | automation_cancel | destructive (hint) | Stops for good; history kept |
 | automation_history | read-only | Last runs: ok/fail, time, output (first 1500 chars) |
+
+## P4 research tools (4)
+| Tool | Class | Notes |
+|---|---|---|
+| create_research_job | write | Topic + template (`general`, `pk_tenders`) + optional schedule (creates an automation running execute_research). Cannot be called from inside an automation. |
+| execute_research | write (costs 1 web search) | Background by default; `wait` for scheduler. One at a time; daily cap RESEARCH_DAILY_MAX (default 10). |
+| get_research_report | read-only | Latest or by id |
+| search_research_history | read-only | Past findings + job list |
+
+Item status: verified = item page opened by the server and its date + title found on it; unverified = page opened, not confirmed; manual = page not opened (blocked, error, private address, no link, or over 12 per run). Expired deadlines listed separately. Page fetches refuse private/internal addresses (re-checked on each redirect).

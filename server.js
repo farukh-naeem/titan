@@ -16,6 +16,7 @@ import { configureScheduler, tick, listJobs, history, createJob, setStatus } fro
 import crypto from "crypto";
 import { configureNotify, notify, list as notifList, markRead, settings as notifSettings, setSettings as setNotifSettings, subscribe, unsubscribe, vapid } from "./core/notify.js";
 import { emailSelf } from "./google.js";
+import { createResearchJob, runResearchTool, getReport, searchHistory, TEMPLATES } from "./core/research.js";
 
 const PORT = process.env.PORT || 3000;
 
@@ -91,6 +92,11 @@ app.post("/api/notify-test", async (req, res) => res.json(await notify({ title: 
 app.get("/api/push/key", (req, res) => res.json({ publicKey: vapid().publicKey }));
 app.post("/api/push/subscribe", (req, res) => { const r = subscribe(req.body); res.status(r.error ? 400 : 200).json(r); });
 app.post("/api/push/unsubscribe", (req, res) => res.json(unsubscribe(String(req.body?.endpoint || ""))));
+app.get("/api/research", (req, res) => { const db = load(); res.json({ templates: Object.fromEntries(Object.entries(TEMPLATES).map(([k, v]) => [k, v.label])), ...searchHistory(req.query.q, req.query.limit),
+  reports: (db.reports || []).slice().reverse().map(r => ({ id: r.id, job: r.job, created: r.created, counts: r.counts, summary: r.summary })) }); });
+app.get("/api/research/report/:id", (req, res) => { const r = getReport(req.params.id); res.status(r.error ? 404 : 200).json(r); });
+app.post("/api/research", (req, res) => { const r = createResearchJob(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
+app.post("/api/research/:id/run", async (req, res) => { const r = await runResearchTool("execute_research", { id: req.params.id, wait: !!req.body?.wait }); res.status(r.error ? 400 : 200).json(r); });
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });

@@ -24,3 +24,11 @@ Voice assistant with ChatGPT/Gemini brain, Gmail, Calendar, OfficeFlow, WhatsApp
 - Runs every 60 s inside the server, plus external `/cron/tick/<CRON_SECRET or MCP_SECRET>` for cron-job.org.
 - API: GET/POST /api/automations, POST /api/automations/:id/(pause|resume|cancel). Settings panel shows automations.
 - 6 MCP/AI tools. Tests: tests/sched.test.mjs (38 checks).
+
+## 2.0-P3 Notifications
+- core/notify.js: in-app center (bell), Web Push (VAPID, auto keys), email to own Gmail only (OFF by default), WhatsApp; reminders + automation results/failures notify; 5 tools; tests/notify.test.mjs.
+
+## 2.0-P4 Research engine
+- core/research.js: research jobs, web search with cited sources (OpenAI; Gemini in free mode), structured items, dedupe (URL hash + title similarity, per-job history),
+  page verification (Verified / Unverified lead / Manual check), expired split, report with fixed sections, saved to reports + Second Brain note, notification.
+- PK tenders template (portal names are search hints only). SSRF-safe page fetch. One run at a time, daily cap. 4 tools; Settings "Research reports" list. tests/research.test.mjs.

@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."; ROOT=$PWD; T=$ROOT/tests; FAILED=0
 if curl -s -m 1 localhost:3999/health >/dev/null 2>&1; then echo "Port 3999 is busy: stop the other Titan first"; exit 1; fi
 start() { DATA_DIR=$(mktemp -d) PORT=3999 APP_PASSWORD=secret123 OPENAI_API_KEY=k GEMINI_API_KEY=g GOOGLE_CLIENT_ID=c GOOGLE_CLIENT_SECRET=s \
   GOOGLE_REFRESH_TOKEN=r BASE_URL=http://localhost:3999 OFFICEFLOW_URL=https://office.test OFFICEFLOW_EMAIL=a@b.c OFFICEFLOW_PASSWORD=p \
-  MCP_SECRET=abcdefghijklmnop1234 "$@" node --import "$T/mock.mjs" server.js > /dev/null 2>&1 & PID=$!; sleep 1.5; }
+  MCP_SECRET=abcdefghijklmnop1234 MOCK_DNS=1 "$@" node --import "$T/mock.mjs" server.js > /dev/null 2>&1 & PID=$!; sleep 1.5; }
 stop() { kill $PID 2>/dev/null; wait $PID 2>/dev/null; }
 run() { echo "== $1"; out=$(node "$T/$1" 2>&1); code=$?; echo "$out" | grep -E "^FAIL|pass|SPEED" ; if [ $code != 0 ] || echo "$out" | grep -q "^FAIL"; then FAILED=1; echo "$out" | grep -E "Error" | head -3; fi; }
 export MCP_SECRET=abcdefghijklmnop1234
@@ -12,6 +12,7 @@ start; run api.test.mjs; stop
 start; run abuse.test.mjs; stop
 start; run mcp.test.mjs; stop
 start; run free.test.mjs; stop
+start env RESEARCH_DAILY_MAX=4 MOCK_RESEARCH_DELAY_MS=400; MOCK_DNS=1 run research.test.mjs; stop
 NF=$(mktemp -d); export MOCK_SENT_FILE=$NF/sent.json MOCK_PUSH_FILE=$NF/push.json; start env SCHEDULER_TICK_MS=1000 REMINDER_TICK_MS=1000; run notify.test.mjs; stop; unset MOCK_SENT_FILE MOCK_PUSH_FILE
 SD=$(mktemp -d); export SCHED_DATA=$SD; start env DATA_DIR=$SD SCHEDULER_TICK_MS=1000; run sched.test.mjs; stop; unset SCHED_DATA
 # storage v2: migrate from an old v1 blob -> restart -> rollback -> redis down

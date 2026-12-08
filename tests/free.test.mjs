@@ -9,5 +9,9 @@ ok("free chat uses Gemini", (await j("/api/chat", { text: "kaise ho" }, tok)).j.
 ok("dashboard shows free mode", /free mode/.test((await j("/api/dashboard", null, tok)).j.status.brain));
 const t = await fetch(B + "/api/tts", { method: "POST", headers: { "content-type": "application/json", "x-titan-token": tok }, body: JSON.stringify({ text: "salam", voice: "oa:onyx" }) });
 ok("free voice does not return OpenAI mp3", t.headers.get("content-type") !== "audio/mpeg");
+const fj = (await j("/api/research", { name: "Free job", topic: "road tenders" }, tok)).j.created;
+const fr = (await j(`/api/research/${fj.id}/run`, { wait: true }, tok)).j;
+const frep = (await j(`/api/research/report/${fr.report_id}`, null, tok)).j.report || "";
+ok("free research uses Gemini, not OpenAI", /Engine: gemini/.test(frep) && /tenders\.test\/t2/.test(frep), fr);
 ok("free mode OFF -> ChatGPT again", (await j("/api/settings", { freeMode: false }, tok)).j.freeMode === false && (await j("/api/chat", { text: "kaise ho" }, tok)).j.brain === "ChatGPT");
 console.log(`\n${fail ? fail + " FAIL" : "all pass"}`); process.exit(fail ? 1 : 0);

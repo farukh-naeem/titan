@@ -8,6 +8,7 @@ import { load, save, id, now } from "./store.js";
 import { freeMode } from "./mode.js";
 import { automationTools, runAutomationTool } from "./scheduler.js";
 import { notifyTools, runNotifyTool } from "./notify.js";
+import { researchTools, runResearchTool } from "./research.js";
 
 // ---------- tools Titan can use ----------
 const tools = [
@@ -32,7 +33,8 @@ const tools = [
   ...waTools,
   ...officeflowTools,
   ...automationTools,
-  ...notifyTools
+  ...notifyTools,
+  ...researchTools
 ];
 
 // For ChatGPT/Gemini brains (Claude has its own web_search)
@@ -45,6 +47,7 @@ async function runToolInner(name, input) {
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
   }
+  if (/^(create_research_job|execute_research|get_research_report|search_research_history)$/.test(name)) { try { return await runResearchTool(name, input); } catch (e) { return { error: e.message }; } }
   if (/^notif(y|ications)_/.test(name)) { try { return await runNotifyTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name.startsWith("automation_")) { try { return runAutomationTool(name, input); } catch (e) { return { error: e.message }; } }
   const db = load();

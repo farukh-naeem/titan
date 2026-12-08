@@ -71,10 +71,29 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   if (url.includes("api.openai.com/v1/chat")) return MOCK.openaiFail ? J({ error: { message: "You exceeded your current quota" } }, 429) : brain(body);
   if (url.includes("api.openai.com/v1/audio/speech")) { MOCK.tts = body; return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]), { status: 200, headers: { "content-type": "audio/mpeg" } }); }
+  if (url.includes("api.openai.com/v1/responses") && /Research task/.test(body?.input || "")) {
+    const items = [
+      { title: "Supply of IT Equipment for District Office Lahore", org: "Punjab IT Board", url: "https://tenders.test/t1", published: "2026-12-01", deadline: "2030-01-15", summary: "Laptops and printers" },
+      { title: "Supply of IT Equipment for District Office Lahore", org: "Punjab IT Board", url: "https://tenders.test/t1?utm_source=x", deadline: "2030-01-15" },
+      { title: "Construction of Rural Road Multan", org: "C&W", url: "https://tenders.test/t2", deadline: "2030-02-01" },
+      { title: "Hospital Furniture Procurement", org: "Health Dept", url: "https://tenders.test/down", deadline: "2030-03-01" },
+      { title: "Old Expired Tender", org: "X", url: "https://tenders.test/old", deadline: "2020-01-01" },
+      { title: "Internal attack", org: "", url: "http://127.0.0.1:3999/api/data", deadline: "2030-01-01" },
+      { title: "Redirect attack", org: "", url: "https://tenders.test/redir", deadline: "2030-01-01" } ];
+    MOCK.researchCalls = (MOCK.researchCalls || 0) + 1; await new Promise(r => setTimeout(r, +process.env.MOCK_RESEARCH_DELAY_MS || 0));
+    return J({ output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(items), annotations: [{ type: "url_citation", url: "https://tenders.test/t1", title: "t1" }, { type: "url_citation", url: "https://ppra.test/list", title: "PPRA" }] }] }] });
+  }
+  if (url.startsWith("https://tenders.test/")) {
+    const p = new URL(url).pathname;
+    if (p === "/t1") return new Response("<html><h1>Supply of IT Equipment for District Office Lahore</h1><p>Closing date: 15-01-2030</p><script>x()</script></html>", { status: 200, headers: { "content-type": "text/html" } });
+    if (p === "/t2") return new Response("<html><h1>Construction of Rural Road Multan</h1><p>Closing date to be announced</p></html>", { status: 200, headers: { "content-type": "text/html" } });
+    if (p === "/redir") return new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data" } });
+    return new Response("down", { status: 503 });
+  }
   if (url.includes("api.openai.com/v1/responses")) return J({ output: [{ type: "message", content: [{ type: "output_text", text: "Hadith: Sabr imaan ka aadha hai (source.com)" }] }] });
   if (url.includes("generativelanguage")) {
     if (url.includes("/models?")) return J({ models: [{ name: "models/gemini-3.5-flash-lite", supportedGenerationMethods: ["generateContent"] }] });
-    if (body?.tools?.[0]?.google_search) return J({ candidates: [{ content: { parts: [{ text: "Gemini search result" }] } }] });
+    if (body?.tools?.[0]?.google_search) return J({ candidates: [{ content: { parts: [{ text: "Gemini search result" }] }, groundingMetadata: { groundingChunks: [{ web: { uri: "https://tenders.test/t2", title: "Road tender" } }] } }] });
     return J({ candidates: [{ content: { role: "model", parts: [{ text: "Gemini ka jawab" }] } }] });
   }
   if (url.includes("oauth2.googleapis.com/token")) return J({ access_token: "AT", expires_in: 3600, refresh_token: "RT" });

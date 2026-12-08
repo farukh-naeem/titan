@@ -108,11 +108,22 @@ async function loadAutos() {
     await api("/api/automations/" + b.dataset.id + "/" + b.dataset.a, {}); loadAutos(); });
 }
 if ($("#autoRefresh")) $("#autoRefresh").onclick = loadAutos;
+// ---------- research reports (P4) ----------
+async function loadReports() {
+  const el = $("#repList"); if (!el) return;
+  let d; try { d = await api("/api/research"); } catch { el.innerHTML = '<li class="empty">Load nahi hua</li>'; return; }
+  el.innerHTML = d.reports.length ? d.reports.slice(0, 10).map(r => '<li style="display:block;cursor:pointer" data-rep="' + esc(r.id) + '"><b>' + esc(r.job) + '</b> <small>' + esc(r.created.slice(0, 10)) +
+    '</small><br><small>✅ ' + r.counts.verified + ' verified · ❔ ' + r.counts.unverified + ' unverified · 🔎 ' + r.counts.manual + ' manual · 🆕 ' + r.counts.new + ' naye</small></li>').join("")
+    : '<li class="empty">Abhi koi report nahi</li>';
+  $$("#repList [data-rep]").forEach(li => li.onclick = async () => {
+    const r = await api("/api/research/report/" + li.dataset.rep);
+    $("#nc").hidden = false; $("#ncList").innerHTML = '<li style="display:block"><div class="nb" style="max-height:none">' + esc(r.report || r.error) + '</div></li>'; });
+}
 
 // ---------- dashboard ----------
 async function refresh() {
   let d; try { d = await api("/api/dashboard"); } catch { return; }
-  loadAutos();
+  loadAutos(); loadReports();
   const pend = d.tasks.filter(t => !t.done);
   $("#sTask").innerHTML = pend.length + " <em>Tasks</em>"; $("#taskCount").textContent = `(${pend.length})`;
   $("#taskList").innerHTML = d.tasks.length ? [...pend, ...d.tasks.filter(t => t.done).slice(-3)].slice(0, 8).map(t =>

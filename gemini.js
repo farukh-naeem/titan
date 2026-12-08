@@ -118,3 +118,16 @@ export async function geminiSearch(query) {
   if (!r.ok) throw new Error(j.error?.message || `Gemini search error ${r.status}`);
   return (j.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim() || "Internet par kuch nahi mila.";
 }
+
+// P4: Google-grounded search that also returns the source links.
+export async function geminiSearchSources(query) {
+  const r = await fetch(`${BASE}/models/${model}:generateContent`, {
+    method: "POST", headers: { "x-goog-api-key": KEY, "content-type": "application/json" },
+    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: query }] }], tools: [{ google_search: {} }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `Gemini search error ${r.status}`);
+  const c = j.candidates?.[0] || {};
+  const sources = (c.groundingMetadata?.groundingChunks || []).map(x => x.web).filter(w => w?.uri).map(w => ({ url: w.uri, title: w.title || "" }));
+  return { text: (c.content?.parts || []).map(p => p.text || "").join("").trim(), sources, engine: "gemini" };
+}

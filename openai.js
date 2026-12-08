@@ -55,3 +55,16 @@ export async function openaiSearch(query) {
     .filter(c => c.type === "output_text").map(c => c.text).join("\n").trim();
   return text || "Internet par kuch nahi mila.";
 }
+
+// P4: same web search, but also returns the cited sources (url + title) for the research engine.
+export async function openaiSearchSources(query) {
+  const r = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST", headers: { Authorization: "Bearer " + KEY, "content-type": "application/json" },
+    body: JSON.stringify({ model: process.env.OPENAI_SEARCH_MODEL || "gpt-5.4-mini", tools: [{ type: "web_search" }], input: query })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || `OpenAI search error ${r.status}`);
+  const parts = (j.output || []).filter(o => o.type === "message").flatMap(o => o.content || []).filter(c => c.type === "output_text");
+  const sources = parts.flatMap(c => c.annotations || []).filter(a => a.type === "url_citation" && a.url).map(a => ({ url: a.url, title: a.title || "" }));
+  return { text: parts.map(c => c.text).join("\n").trim(), sources, engine: "openai" };
+}
