@@ -9,6 +9,7 @@ import { freeMode } from "./mode.js";
 import { automationTools, runAutomationTool } from "./scheduler.js";
 import { notifyTools, runNotifyTool } from "./notify.js";
 import { researchTools, runResearchTool } from "./research.js";
+import { memoryTools, runMemoryTool, searchMemory, indexNotes } from "./memory.js";
 
 // ---------- tools Titan can use ----------
 const tools = [
@@ -34,7 +35,8 @@ const tools = [
   ...officeflowTools,
   ...automationTools,
   ...notifyTools,
-  ...researchTools
+  ...researchTools,
+  ...memoryTools
 ];
 
 // For ChatGPT/Gemini brains (Claude has its own web_search)
@@ -47,6 +49,9 @@ async function runToolInner(name, input) {
   if (name.startsWith("gmail_") || name.startsWith("calendar_")) {
     try { return await runGoogleTool(name, input); } catch (e) { return { error: e.message }; }
   }
+  if (/^(create_project|search_project_memory|get_project_memory|update_project_memory)$/.test(name)) { try { return await runMemoryTool(name, input); } catch (e) { return { error: e.message }; } }
+  // P5: search_notes now also understands meaning (same output shape as before; falls back to word search)
+  if (name === "search_notes" && String(input.query || "").trim()) { try { const r = await searchMemory(input.query, { limit: 30 }); if (!r.error && r.notes.length) return { notes: r.notes }; } catch {} }
   if (/^(create_research_job|execute_research|get_research_report|search_research_history)$/.test(name)) { try { return await runResearchTool(name, input); } catch (e) { return { error: e.message }; } }
   if (/^notif(y|ications)_/.test(name)) { try { return await runNotifyTool(name, input); } catch (e) { return { error: e.message }; } }
   if (name.startsWith("automation_")) { try { return runAutomationTool(name, input); } catch (e) { return { error: e.message }; } }
@@ -57,7 +62,7 @@ async function runToolInner(name, input) {
     catch (e) { return { error: e.message }; }
   }
   switch (name) {
-    case "save_note": { const n = { id: id(), text: input.text, tag: input.tag || "", created: now() }; db.notes.push(n); out = { saved: n }; break; }
+    case "save_note": { const n = { id: id(), text: input.text, tag: input.tag || "", created: now() }; db.notes.push(n); out = { saved: n }; setTimeout(() => indexNotes().catch(() => {}), 50); break; }
     case "search_notes": {
       const q = (input.query || "").toLowerCase();
       const words = q.split(/\s+/).filter(Boolean);

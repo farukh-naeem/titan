@@ -56,3 +56,13 @@ Output: one text item containing JSON. On failure the JSON has `error` and MCP s
 | search_research_history | read-only | Past findings + job list |
 
 Item status: verified = item page opened by the server and its date + title found on it; unverified = page opened, not confirmed; manual = page not opened (blocked, error, private address, no link, or over 12 per run). Expired deadlines listed separately. Page fetches refuse private/internal addresses (re-checked on each redirect).
+
+## P5 Second Brain tools (4)
+| Tool | Class | Notes |
+|---|---|---|
+| create_project | write | Name must be unique |
+| search_project_memory | read-only | Meaning + word search (optionally in one project); `note_id` = related notes |
+| get_project_memory | read-only | Project notes, tasks, linked research reports; no project = list |
+| update_project_memory | write | New note (duplicate warning unless allow_duplicate) or edit/move by note_id |
+
+`search_notes` keeps its old output `{notes}` but now ranks by meaning when embeddings work. Embeddings: OpenAI text-embedding-3-small (256 dims) or Gemini embeddings in free mode; `EMBEDDINGS=off` disables them; any failure falls back to word search.

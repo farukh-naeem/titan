@@ -71,6 +71,9 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   if (url.includes("api.openai.com/v1/chat")) return MOCK.openaiFail ? J({ error: { message: "You exceeded your current quota" } }, 429) : brain(body);
   if (url.includes("api.openai.com/v1/audio/speech")) { MOCK.tts = body; return new Response(new Uint8Array([0x49,0x44,0x33,1,2,3]), { status: 200, headers: { "content-type": "audio/mpeg" } }); }
+  if (url.includes("api.openai.com/v1/embeddings")) { MOCK.embCalls = (MOCK.embCalls || 0) + body.input.length; if (process.env.MOCK_EMBED_FAIL === "1") return J({ error: { message: "quota" } }, 429);
+    return J({ data: body.input.map((t, index) => ({ index, embedding: fakeVec(t, body.dimensions) })) }); }
+  if (url.includes(":embedContent")) return J({ embedding: { values: fakeVec(body.content.parts[0].text, body.outputDimensionality, "g") } });
   if (url.includes("api.openai.com/v1/responses") && /Research task/.test(body?.input || "")) {
     const items = [
       { title: "Supply of IT Equipment for District Office Lahore", org: "Punjab IT Board", url: "https://tenders.test/t1", published: "2026-12-01", deadline: "2030-01-15", summary: "Laptops and printers" },
@@ -128,3 +131,10 @@ globalThis.fetch = async (url, opts = {}) => {
   return J({ error: { message: "mock: unknown " + url } }, 404);
 };
 globalThis.MOCK.mails = mails;
+// fake "meaning": words mapped to concept ids (synonyms share one), hashed into a vector
+function fakeVec(text, dim = 256, salt = "") {
+  const SYN = { car: "vehicle", gari: "vehicle", gaari: "vehicle", vehicle: "vehicle", automobile: "vehicle", doctor: "doctor", physician: "doctor", hakeem: "doctor", money: "money", paisa: "money", rupees: "money", cash: "money", tender: "tender", bid: "tender", boli: "tender" };
+  const v = new Array(dim).fill(0);
+  for (const w of String(text).toLowerCase().split(/[^a-z0-9]+/).filter(x => x.length > 2)) { const c = salt + (SYN[w] || w); let h = 0; for (const ch of c) h = (h * 31 + ch.charCodeAt(0)) >>> 0; v[h % dim] += 1; }
+  return v;
+}

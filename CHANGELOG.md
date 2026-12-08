@@ -32,3 +32,7 @@ Voice assistant with ChatGPT/Gemini brain, Gmail, Calendar, OfficeFlow, WhatsApp
 - core/research.js: research jobs, web search with cited sources (OpenAI; Gemini in free mode), structured items, dedupe (URL hash + title similarity, per-job history),
   page verification (Verified / Unverified lead / Manual check), expired split, report with fixed sections, saved to reports + Second Brain note, notification.
 - PK tenders template (portal names are search hints only). SSRF-safe page fetch. One run at a time, daily cap. 4 tools; Settings "Research reports" list. tests/research.test.mjs.
+
+## 2.0-P5 Second Brain v2
+- core/memory.js: projects, embeddings per note (db.embs, model-tagged, re-made when text changes), hybrid meaning+word search, related notes, duplicate warning,
+  research jobs can belong to a project. search_notes unchanged in shape. 4 tools. tests/memory.test.mjs (with and without embeddings) + free-mode Gemini check.

@@ -108,7 +108,9 @@ export function createResearchJob(i = {}) {
   if (!name || !topic) return { error: "name aur topic chahiye" };
   const db = load(); db.rjobs = db.rjobs || [];
   if (db.rjobs.length >= 30) return { error: "30 se zyada research jobs nahi" };
-  const j = { id: id(), name, topic, template, sources: Array.isArray(i.sources) ? i.sources.map(String).slice(0, 10) : [], created: now(), runs: 0 };
+  const pr = i.project ? (db.projects || []).find(p => p.id === i.project || p.name.toLowerCase() === String(i.project).toLowerCase()) : null;
+  if (i.project && !pr) return { error: "Project nahi mila" };
+  const j = { id: id(), name, topic, template, ...(pr && { project: pr.id }), sources: Array.isArray(i.sources) ? i.sources.map(String).slice(0, 10) : [], created: now(), runs: 0 };
   db.rjobs.push(j); save(db); audit({ type: "research", name: "create", ok: true });
   let schedule;
   if (i.schedule) { const r = createJob({ name: "Research: " + name, tool: "execute_research", args: { id: j.id, wait: true }, schedule: i.schedule, deliver: "none" });
@@ -164,7 +166,7 @@ Use only facts you found on the pages; leave a field empty if not found. Do not 
     const newSrc = items.filter(it => it.isNew).map(it => ({ id: job.id + ":" + it.key, jobId: job.id, url: it.url, title: it.title, firstSeen: now() }));
     db.rsources = [...(db.rsources || []).filter(s => !newSrc.some(n => n.id === s.id)), ...newSrc].slice(-2000);
     const j = db.rjobs.find(x => x.id === job.id); if (j) { j.runs++; j.lastRun = now(); j.lastReport = report.id; }
-    db.notes.push({ id: id(), text: `Research report "${job.name}" (${report.created.slice(0, 10)}): ${report.counts.new} new, ${report.counts.verified} verified, ${report.counts.unverified} unverified, ${report.counts.manual} manual check. Report id ${report.id}`, tag: "research", created: now() });
+    db.notes.push({ id: id(), text: `Research report "${job.name}" (${report.created.slice(0, 10)}): ${report.counts.new} new, ${report.counts.verified} verified, ${report.counts.unverified} unverified, ${report.counts.manual} manual check. Report id ${report.id}`, tag: "research", created: now(), ...(job.project && { project: job.project }) });
     save(db);
     audit({ type: "research", name: "run", source, ok: true, ms: Date.now() - t0 });
     try { await notify({ title: `📑 Research: ${job.name}`, body: report.summary, source: "research" }); } catch {}
@@ -234,7 +236,7 @@ export function searchHistory(query = "", limit = 20) {
 // ---------- AI / MCP tools (4) ----------
 export const researchTools = [
   { name: "create_research_job", description: "Save a research job (topic to research, e.g. 'IT equipment tenders in Punjab'). template 'pk_tenders' for Pakistan government tenders. Optional schedule (same as automation_create) to run it automatically, e.g. {type:'daily', time:'09:00'}. Each run uses one web search (costs OpenAI credit unless free mode). Confirm with the user first.",
-    input_schema: { type: "object", properties: { name: { type: "string" }, topic: { type: "string" }, template: { type: "string", enum: Object.keys(TEMPLATES) }, sources: { type: "array", items: { type: "string" } },
+    input_schema: { type: "object", properties: { name: { type: "string" }, topic: { type: "string" }, project: { type: "string", description: "Second Brain project id or name" }, template: { type: "string", enum: Object.keys(TEMPLATES) }, sources: { type: "array", items: { type: "string" } },
       schedule: { type: "object", properties: { type: { type: "string", enum: ["once", "every", "daily", "weekly"] }, at: { type: "string" }, minutes: { type: "number" }, time: { type: "string" }, day: { type: "string" } } } }, required: ["name", "topic"] } },
   { name: "execute_research", description: "Run a saved research job now. It runs in the background (about 1 minute); the owner is notified when the report is ready. Use get_research_report afterwards.",
     input_schema: { type: "object", properties: { id: { type: "string" }, wait: { type: "boolean", description: "wait for the report instead of background" } }, required: ["id"] } },

@@ -9,6 +9,10 @@ ok("free chat uses Gemini", (await j("/api/chat", { text: "kaise ho" }, tok)).j.
 ok("dashboard shows free mode", /free mode/.test((await j("/api/dashboard", null, tok)).j.status.brain));
 const t = await fetch(B + "/api/tts", { method: "POST", headers: { "content-type": "application/json", "x-titan-token": tok }, body: JSON.stringify({ text: "salam", voice: "oa:onyx" }) });
 ok("free voice does not return OpenAI mp3", t.headers.get("content-type") !== "audio/mpeg");
+const mc = async (name, args) => JSON.parse((await (await fetch(`${B}/mcp/${process.env.MCP_SECRET}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) })).json()).result.content[0].text);
+await mc("save_note", { text: "Suzuki vehicle ki service" }); await new Promise(r => setTimeout(r, 300));
+const fs1 = await mc("search_project_memory", { query: "car" });
+ok("free mode meaning search uses Gemini vectors", fs1.mode === "semantic+keyword" && /Suzuki/.test(fs1.notes[0]?.text || ""), fs1);
 const fj = (await j("/api/research", { name: "Free job", topic: "road tenders" }, tok)).j.created;
 const fr = (await j(`/api/research/${fj.id}/run`, { wait: true }, tok)).j;
 const frep = (await j(`/api/research/report/${fr.report_id}`, null, tok)).j.report || "";

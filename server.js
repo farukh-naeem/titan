@@ -16,6 +16,7 @@ import { configureScheduler, tick, listJobs, history, createJob, setStatus } fro
 import crypto from "crypto";
 import { configureNotify, notify, list as notifList, markRead, settings as notifSettings, setSettings as setNotifSettings, subscribe, unsubscribe, vapid } from "./core/notify.js";
 import { emailSelf } from "./google.js";
+import { createProject, getProject, searchMemory, related } from "./core/memory.js";
 import { createResearchJob, runResearchTool, getReport, searchHistory, TEMPLATES } from "./core/research.js";
 
 const PORT = process.env.PORT || 3000;
@@ -97,6 +98,9 @@ app.get("/api/research", (req, res) => { const db = load(); res.json({ templates
 app.get("/api/research/report/:id", (req, res) => { const r = getReport(req.params.id); res.status(r.error ? 404 : 200).json(r); });
 app.post("/api/research", (req, res) => { const r = createResearchJob(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
 app.post("/api/research/:id/run", async (req, res) => { const r = await runResearchTool("execute_research", { id: req.params.id, wait: !!req.body?.wait }); res.status(r.error ? 400 : 200).json(r); });
+app.get("/api/projects", (req, res) => res.json(getProject(req.query.p)));
+app.post("/api/projects", (req, res) => { const r = createProject(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
+app.get("/api/memory/search", async (req, res) => { const r = req.query.related ? await related(req.query.related) : await searchMemory(req.query.q, { project: req.query.project, limit: +req.query.limit || 15 }); res.status(r.error ? 404 : 200).json(r); });
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
