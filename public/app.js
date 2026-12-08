@@ -78,9 +78,9 @@ $("#logout").onclick = async () => { try { await api("/api/logout", {}); } catch
 fetch("/api/me", { headers: { "x-titan-token": tok } }).then(r => r.json()).then(m => { if (m.needLogin) showLogin(); }).catch(() => {});
 
 // ---------- small input dialog (replaces browser prompt) ----------
-function askText(title) {
+function askText(title, value = "") {
   return new Promise(res => {
-    $("#dlgTitle").textContent = title; $("#dlgIn").value = ""; $("#dlg").hidden = false; setTimeout(() => $("#dlgIn").focus(), 30);
+    $("#dlgTitle").textContent = title; $("#dlgIn").value = value; $("#dlg").hidden = false; setTimeout(() => { $("#dlgIn").focus(); $("#dlgIn").select(); }, 30);
     const done = v => { $("#dlg").hidden = true; $("#dlgForm").onsubmit = $("#dlgNo").onclick = null; res(v); };
     $("#dlgForm").onsubmit = e => { e.preventDefault(); done($("#dlgIn").value); };
     $("#dlgNo").onclick = () => done(null);
@@ -270,6 +270,12 @@ function startWake() {
 orb.onclick = listenOnce; $("#mic").onclick = listenOnce;
 $("#wake").onchange = e => { wakeOn = e.target.checked; if (wakeOn) { startWake(); status('Sun raha hai... "Titan" bolein'); } else { stopRec(); status("Mic dabayein ya likhein"); } };
 $("#f").onsubmit = e => { e.preventDefault(); const t = $("#txt").value; $("#txt").value = ""; ask(t); };
+$("#mcpBtn").onclick = async () => {
+  try { const { url } = await api("/api/mcp-url");
+    try { await navigator.clipboard.writeText(url); status("ChatGPT connector URL copy ho gaya. Ab ChatGPT form ke Connection mein paste karein."); }
+    catch { await askText("Ye URL copy karein (kisi ko na dikhayein)", url); }
+  } catch (e) { status("Connector URL nahi mila: " + e.message); }
+};
 $("#clear").onclick = async () => { await api("/api/reset-chat", {}); chat = []; drawChat(); };
 
 // quick actions

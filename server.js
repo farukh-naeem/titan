@@ -295,6 +295,12 @@ app.get("/auth/google/callback", async (req, res) => {
 <p>Ye token kisi ko na dikhayein. Save karne ke baad <a style="color:#f5b942" href="/">Titan par wapas jayein</a>.</p></body>`);
   } catch (e) { res.status(400).send("Error: " + String(e.message).replace(/[<>&"]/g, "")); }
 });
+// Full ChatGPT connector URL, only for the logged-in owner (behind the /api login check)
+app.get("/api/mcp-url", (req, res) => {
+  if (!mcpReady()) return res.status(400).json({ error: "Render mein MCP_SECRET (kam az kam 16 huroof) set nahi hai" });
+  const base = (process.env.BASE_URL || `${req.protocol}://${req.get("host")}`).replace(/\/$/, "");
+  res.json({ url: `${base}/mcp/${process.env.MCP_SECRET}` });
+});
 app.get("/api/status", (req, res) => res.json({ google: googleReady(), whatsapp: waReady() }));
 mountWhatsApp(app, chat);
 // ChatGPT connector (MCP). ChatGPT itself asks the user before write actions, so the in-app "haan" check is not used here.
