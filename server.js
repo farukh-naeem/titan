@@ -6,6 +6,7 @@ import { waTools, runWaTool, waReady, waSend, mountWhatsApp } from "./whatsapp.j
 import { officeflowTools, runOfficeflowTool, officeflowReady, officeflowSummary } from "./officeflow.js";
 import { openaiChat, openaiReady, openaiSearch, openaiTts } from "./openai.js";
 import { geminiChat, geminiReady, geminiTts, geminiSearch } from "./gemini.js";
+import { mountMcp, mcpReady } from "./mcp.js";
 import { googleTools, runGoogleTool, googleReady, authUrl, handleCallback, googleSummary } from "./google.js";
 
 const PORT = process.env.PORT || 3000;
@@ -296,6 +297,8 @@ app.get("/auth/google/callback", async (req, res) => {
 });
 app.get("/api/status", (req, res) => res.json({ google: googleReady(), whatsapp: waReady() }));
 mountWhatsApp(app, chat);
+// ChatGPT connector (MCP). ChatGPT itself asks the user before write actions, so the in-app "haan" check is not used here.
+mountMcp(app, () => [...tools.filter(t => t.input_schema), internetTool], (name, input) => { turn.tools = turn.tools || []; return runToolInner(name, input); });
 
 // When WhatsApp is set up, the server itself sends due reminders there (works even if app is closed)
 setInterval(async () => {

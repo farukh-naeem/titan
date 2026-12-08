@@ -46,3 +46,5 @@ services:
         value: Asia/Karachi
       - key: CLAUDE_MODEL
         value: claude-sonnet-5-5
+      - key: MCP_SECRET        # ChatGPT connector password (32+ random letters)
+        generateValue: true

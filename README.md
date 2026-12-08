@@ -63,3 +63,9 @@ Render -> titan -> Environment mein:
 - OFFICEFLOW_PASSWORD = OfficeFlow password
 Titan isi account ki taraf se kaam karega (tasks, meetings, attendance, approvals).
 Ghalat password par Titan sirf 1 dafa koshish karke 10 minute ruk jata hai, taake OfficeFlow account lock na ho.
+
+## ChatGPT connector (MCP)
+1. Render → titan → Environment: `MCP_SECRET` = koi bhi 32+ huroof ka random lafz (kisi ko na dikhayein).
+2. Connector URL: `https://<aap-ka-titan>.onrender.com/mcp/<MCP_SECRET>`
+3. ChatGPT → Settings → Apps/Connectors (ya Plugins) → Create/Add → URL paste → Authentication: None.
+Note: custom connector sirf un ChatGPT plans par milta hai jin mein ye option ho (Go par shayad nahi).
