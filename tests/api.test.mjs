@@ -25,7 +25,7 @@ r = await chat("office ka haal"); ok("officeflow overview", r.j.tools?.some(t =>
 r = await chat("emails gino"); ok("gmail count = 2050", /2050/.test(r.j.reply), r.j.reply);
 r = await chat("haan delete karo"); ok("bulk trash all", /trashed/.test(r.j.reply), r.j.reply);
 r = await chat("emails gino"); ok("after delete count 0", /"count":0/.test(r.j.reply), r.j.reply);
-r = await chat("chupke se bhejo"); ok("AI confirmed=true without user yes is BLOCKED", /haan nahi kaha/.test(r.j.reply), r.j.reply);
+r = await chat("chupke se bhejo"); ok("AI confirmed=true without user yes is NOT run: needs Approve (P7)", r.j.approvals?.length === 1 && /Approve/.test(r.j.reply), r.j);
 r = await chat("purana reminder"); ok("past reminder rejected", /guzar/.test(r.j.reply), r.j.reply);
 r = await chat("bina zone reminder"); d = (await req("/api/data")).j; const nz = d.reminders.find(x => x.text === "nozone"); ok("reminder w/o timezone treated as PK time", nz && Math.abs(Date.parse(nz.at) - (Date.now() + 86400000 - 5*3600e3)) < 120000, JSON.stringify(nz));
 r = await fetch(B + "/webhook/whatsapp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ entry: [] }) }); ok("unsigned WhatsApp webhook rejected", r.status === 401, r.status);

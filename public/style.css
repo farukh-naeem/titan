@@ -224,3 +224,9 @@ nav a:hover, nav a.on { background:linear-gradient(90deg, color-mix(in srgb, var
 #ncList li.unread b::before{content:"● ";color:#4aa3ff}
 #ncList small{opacity:.7}
 #ncList .nb{white-space:pre-wrap;font-size:13px;margin-top:3px;max-height:9em;overflow:hidden}
+
+/* P7 approval card */
+.apcard{border:1px solid #f5a623;border-radius:10px}
+.apcard span{white-space:pre-wrap}
+.apcard .apbtns{margin-top:8px;display:flex;gap:8px}
+.apcard em{display:block;margin-top:6px;font-style:normal}

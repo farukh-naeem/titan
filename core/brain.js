@@ -20,10 +20,16 @@ const toolLabel = n => LABEL[n] || (n.startsWith("officeflow_") ? "OfficeFlow ch
 // not just confirmed=true from the AI (protects against tricks hidden inside emails/web pages).
 const RISKY = /^(gmail_send|gmail_trash|gmail_bulk_trash|calendar_delete|whatsapp_send|notify_settings_set|officeflow_(create_task|update_task|create_meeting|attendance))$/;
 const YES = /(^|[^a-z])(haan|han|haa|ha|ji|jee|yes|yeah|yep|ok|okay|theek|thik|done|confirm|confirmed|zaroor|bilkul|kar\s*do|kardo|bhej\s*do|sure|go ahead)([^a-z]|$)|ہاں|ہا|جی|ٹھیک|کر دو|بھیج دو|ضرور|بالکل|हाँ|हां|जी|ठीक/i;
+import { createApproval } from "./approvals.js";
 async function runTool(name, input) {
   if (turn.channel === "scheduler" && (RISKY.test(name) || name.startsWith("automation_") || name === "create_research_job")) {
     turn.tools.push(`${name} blocked`); audit({ type: "tool", name, source: "scheduler", ok: false, error: "blocked in automation" });
     return { error: "Automation ke andar ye kaam mana hai (bhejna/mitana/nayi automation). Sirf maloomat jama karo aur khulasa do." };
+  }
+  // P7: in the app, a risky action without a spoken/typed "haan" becomes an Approve/Reject card with the exact details
+  if (RISKY.test(name) && input?.confirmed && !YES.test(turn.userText || "") && turn.channel === "app") {
+    const a = createApproval(name, input, "app"); (turn.approvals = turn.approvals || []).push(a); turn.tools.push(`${name} approval`);
+    return { approval_required: true, approval_id: a.id, note: "User ki screen par is kaam ki poori detail ke saath Approve/Reject button aa gaya hai. User ko bolo detail check kar ke Approve dabayein (ya 'haan' kahein). Khud dobara mat chalao." };
   }
   if (RISKY.test(name) && input?.confirmed && !YES.test(turn.userText || "")) {
     turn.tools.push(`${name} blocked`); audit({ type: "tool", name, source: turn.channel, ok: false, error: "blocked: no user yes" });
@@ -60,7 +66,7 @@ async function chat(userText, channel = "app") {
   try { return await chatInner(userText, channel); } finally { turn.busy = false; }
 }
 async function chatInner(userText, channel = "app") {
-  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true, userText, channel };
+  const db = load(); turn = { brain: API_KEY ? "Claude" : "", tools: [], now: "Soch raha hoon", done: [], busy: true, userText, channel, approvals: [] };
   if ((!API_KEY || freeMode()) && (openaiReady() || geminiReady())) {
     let reply;
     if (openaiReady() && !freeMode()) {

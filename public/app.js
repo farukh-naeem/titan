@@ -151,10 +151,21 @@ refresh(); setInterval(refresh, 60000);
 // ---------- chat ----------
 function drawChat() {
   const list = histFull ? chat : chat.slice(-30);
-  log.innerHTML = list.length ? list.map(m => `<div class="msg ${m.who}"><b>${m.who === "me" ? "Aap" : "Titan"}</b><span>${esc(m.text)}</span></div>`).join("") : `<div class="msg ai"><b>Titan</b><span>Salam! Main hazir hoon. Neeche likhein, ya mic dabayein aur bolein.</span></div>`;
+  log.innerHTML = list.length ? list.map(m => m.ap ? `<div class="msg ai apcard"><b>🛡️ Aap ki ijazat chahiye</b><span>${esc(m.ap.summary)}</span>${m.ap.done ? `<em>${esc(m.ap.done)}</em>` : `<div class="apbtns"><button class="small" data-apr="approve" data-id="${esc(m.ap.id)}">✅ Approve</button> <button class="small" data-apr="reject" data-id="${esc(m.ap.id)}">❌ Reject</button></div>`}</div>` : `<div class="msg ${m.who}"><b>${m.who === "me" ? "Aap" : "Titan"}</b><span>${esc(m.text)}</span></div>`).join("") : `<div class="msg ai"><b>Titan</b><span>Salam! Main hazir hoon. Neeche likhein, ya mic dabayein aur bolein.</span></div>`;
   log.scrollTop = log.scrollHeight;
 }
 function add(text, who) { chat.push({ who, text }); drawChat(); }
+// P7 approval cards: exact details + Approve / Reject; the action runs only after Approve
+function addApproval(a) { chat.push({ who: "ai", text: "", ap: a }); drawChat(); }
+log.addEventListener("click", async e => {
+  const b = e.target.closest("[data-apr]"); if (!b) return;
+  const card = b.closest(".apcard"); card.querySelectorAll("button").forEach(x => x.disabled = true);
+  const m = chat.find(x => x.ap && x.ap.id === b.dataset.id);
+  try { const r = await api("/api/approvals/" + b.dataset.id + "/" + b.dataset.apr, {});
+    if (m) m.ap.done = b.dataset.apr === "approve" ? (r.ok ? "✅ Ho gaya" : "⚠️ Approve hua lekin kaam fail: " + (r.result?.error || "")) : "❌ Radd kar diya";
+  } catch (err) { if (m) m.ap.done = "⚠️ " + err.message; }
+  drawChat(); if (m && m.ap.done) speak(m.ap.done.replace(/^[^\w]+/, ""));
+});
 drawChat();
 $("#histBtn").onclick = () => { histFull = !histFull; log.classList.toggle("full", histFull); $("#histBtn").textContent = histFull ? "✕ Band karein" : "🕘 Poori history"; drawChat(); };
 
@@ -266,7 +277,7 @@ async function ask(text) {
   showLive({});
   const poll = setInterval(async () => { try { showLive(await api("/api/progress")); } catch {} }, 1000);
   const endLive = () => { clearInterval(poll); live.remove(); };
-  try { const res = await api("/api/chat", { text }); endLive(); const { reply, seconds, brain, tools, fail } = res; add(reply, "ai"); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
+  try { const res = await api("/api/chat", { text }); endLive(); const { reply, seconds, brain, tools, fail } = res; add(reply, "ai"); (res.approvals || []).forEach(addApproval); setOrb(""); const total = ((Date.now() - t0) / 1000).toFixed(1); console.log(`Titan: AI ${seconds}s, total ${total}s`); status(`${brain || "AI"} · ${total}s (server ${seconds ?? "?"}s)${tools?.length ? " · " + tools.join(", ") : ""}${fail ? " · ChatGPT fail: " + fail : ""}`); await speak(reply); refresh(); }
   catch (e) { endLive(); add("Error: " + e.message, "ai"); }
   busy = false; setOrb("");
   if (barge) { const b = barge; barge = null; return b.rest.length > 3 ? ask(b.rest) : listenOnce(); }

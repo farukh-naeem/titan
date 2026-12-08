@@ -14,6 +14,8 @@ import { audit, auditList } from "./core/audit.js";
 import { storeStatus } from "./core/store.js";
 import { configureScheduler, tick, listJobs, history, createJob, setStatus } from "./core/scheduler.js";
 import crypto from "crypto";
+import { configureApprovals, listApprovals, decide } from "./core/approvals.js";
+import { limit, headers } from "./core/security.js";
 import { configureNotify, notify, list as notifList, markRead, settings as notifSettings, setSettings as setNotifSettings, subscribe, unsubscribe, vapid } from "./core/notify.js";
 import { emailSelf } from "./google.js";
 import { completeTask, dailyBriefing, weeklySummary } from "./core/intel.js";
@@ -24,24 +26,30 @@ const PORT = process.env.PORT || 3000;
 
 // ---------- web server ----------
 const app = express();
+app.disable("x-powered-by");
+app.use(headers);
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 app.use(express.static("public"));
 
 // External cron (cron-job.org) can wake Titan and run due automations: GET/POST /cron/tick/<CRON_SECRET or MCP_SECRET>
 const CRON_KEY = process.env.CRON_SECRET || process.env.MCP_SECRET || "";
 const cronOk = k => CRON_KEY.length >= 16 && String(k).length === CRON_KEY.length && crypto.timingSafeEqual(Buffer.from(String(k)), Buffer.from(CRON_KEY));
+app.use("/cron", limit("cron", 12));
+app.use("/mcp", limit("mcp", 120));
+app.use("/api/login", limit("login", 20));
+app.use("/api", limit("api", 300));
 app.all("/cron/tick/:key", async (req, res) => { if (!cronOk(req.params.key)) return res.status(404).json({ error: "not found" }); res.json(await tick("cron")); });
 
 mountAuth(app);
 
 app.get("/api/progress", (req, res) => res.json({ busy: !!turn.busy, now: turn.now, done: turn.done || [] }));
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", limit("chat", 20), async (req, res) => {
   if (!API_KEY && !geminiReady() && !openaiReady()) return res.status(500).json({ error: "GEMINI_API_KEY (ya ANTHROPIC_API_KEY) set nahi hai" });
   const text = String(req.body?.text || "").trim().slice(0, 4000);
   if (!text) return res.status(400).json({ error: "Khaali message" });
   if (turn.busy) return res.status(429).json({ error: "Titan abhi pichla kaam kar raha hai, thora ruk kar bolein." });
   const t0 = Date.now();
-  try { const reply = await chat(text); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail }); }
+  try { const reply = await chat(text); console.log(`chat answered in ${((Date.now() - t0) / 1000).toFixed(1)}s`); res.json({ reply, seconds: +((Date.now() - t0) / 1000).toFixed(1), brain: turn.brain, tools: turn.tools, fail: turn.fail, approvals: turn.approvals || [] }); }
   catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
   finally { turn.busy = false; }
 });
@@ -105,6 +113,9 @@ app.get("/api/projects", (req, res) => res.json(getProject(req.query.p)));
 app.post("/api/projects", (req, res) => { const r = createProject(req.body || {}); res.status(r.error ? 400 : 200).json(r); });
 app.get("/api/memory/search", async (req, res) => { const r = req.query.related ? await related(req.query.related) : await searchMemory(req.query.q, { project: req.query.project, limit: +req.query.limit || 15 }); res.status(r.error ? 404 : 200).json(r); });
 app.get("/api/briefing-data", async (req, res) => res.json(req.query.week ? await weeklySummary() : await dailyBriefing()));
+app.get("/api/approvals", (req, res) => res.json({ pending: listApprovals() }));
+app.post("/api/approvals/:id/:action", async (req, res) => { if (!["approve", "reject"].includes(req.params.action)) return res.status(404).json({ error: "action" });
+  const r = await decide(req.params.id, req.params.action === "approve"); const { code, ...body } = r; res.status(code || 200).json(body); });
 app.get("/api/system", (req, res) => res.json({ store: storeStatus(), freeMode: freeMode(), uptimeSec: Math.round(process.uptime()) }));
 app.post("/api/settings", (req, res) => { if (typeof req.body?.freeMode === "boolean") setFreeMode(req.body.freeMode); res.json({ freeMode: freeMode() }); });
 app.post("/api/reset-chat", (req, res) => { const db = load(); db.history = []; save(db); res.json({ ok: true }); });
@@ -181,6 +192,7 @@ app.post("/api/briefing", async (req, res) => {
 
 configureScheduler({ chat, runTool: runToolInner, isBusy: () => !!turn.busy,
   deliver: (title, body) => notify({ title, body, source: "automation" }) });
+configureApprovals(runToolInner);
 configureNotify({ googleReady, emailSelf, waReady, waSend });
 setInterval(() => tick("timer").catch(e => console.error("scheduler:", e.message)), +process.env.SCHEDULER_TICK_MS || 60000);
 initStorage().then(() => app.listen(PORT, () => console.log(`Titan running on :${PORT}`)));

@@ -41,3 +41,9 @@ Voice assistant with ChatGPT/Gemini brain, Gmail, Calendar, OfficeFlow, WhatsApp
 - core/intel.js: 5 priorities (old values still valid), overdue/due-today, repeating tasks (also from the UI checkbox), dependencies, task projects.
 - Daily briefing, weekly summary, calendar conflicts, email thread + follow-up detection, business opportunities from research. No extra AI cost (facts only).
 - /api/briefing-data. google.js: gmailThread, gmailFollowups, gmail_read returns threadId. tests/intel.test.mjs.
+
+## 2.0-P7 Security / QA / Docs
+- Approval cards (core/approvals.js): risky actions asked in the app without a "haan" show exact details with Approve/Reject; single use, 10 min expiry, frozen args, audited.
+- Rate limits per IP (chat 20/min, api 300, login 20, mcp 120, cron 12) and security headers (core/security.js); X-Powered-By off.
+- Fixed during testing: approval endpoint crashed the server (status text used as HTTP code); card now shows To/Subject exactly as sent (newlines removed).
+- tests/security.test.mjs; docs: ARCHITECTURE, API, OPERATIONS (env vars, rollback, staging), SECURITY, TESTING, USER_GUIDE.
